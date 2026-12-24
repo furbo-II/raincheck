@@ -1,7 +1,7 @@
 'use strict';
 // The player's side of a match: input, prediction, smoothing of other players, effects and the head-up display.
 const $ = id => document.getElementById(id);
-const OPT = { sens: 1, fov: 95, vol: .8, mus: .5, quality: 'auto', trackpad: false, invert: false, name: '', diff: 1, teams: false, ...(() => { try { return JSON.parse(localStorage.getItem('raincheck') || '{}'); } catch { return {}; } })() };
+const OPT = { sens: 1, fov: 95, vol: .8, mus: .5, quality: 'auto', trackpad: null, invert: false, name: '', diff: 1, teams: false, ...(() => { try { return JSON.parse(localStorage.getItem('raincheck') || '{}'); } catch { return {}; } })() };
 const saveOpt = () => { try { localStorage.setItem('raincheck', JSON.stringify(OPT)); } catch { } };
 const GAME = { on: false, link: null, paused: true };
 {
@@ -13,16 +13,17 @@ const fresh = () => ({ me: 0, P: SIM.newPlayer(), prev: { x: 0, y: 0, z: 0 }, se
 const keys = new Set(), BIND = { KeyW: K.F, ArrowUp: K.F, KeyS: K.B, ArrowDown: K.B, KeyA: K.L, ArrowLeft: K.L, KeyD: K.R, ArrowRight: K.R, Space: K.JUMP, KeyF: K.FIRE, ShiftLeft: K.DASH, ShiftRight: K.DASH, KeyE: K.DASH, KeyR: K.RELOAD, KeyC: K.ZOOM }; let mb = 0, locked = false; GAME.input = () => { let b = mb; for (const k of keys) b |= BIND[k] || 0; return b; };
 addEventListener('keydown', e => { if (!GAME.on || GAME.paused) return; if (BIND[e.code] || /^Digit[1-4]$|^Tab$|^KeyQ$/.test(e.code)) e.preventDefault(); if (e.repeat) return; if (e.code === 'Escape' || e.code === 'KeyP') { GAME.pause(); return; } if (/^Digit[1-4]$/.test(e.code)) pick(+e.code[5] - 1); else if (e.code === 'KeyQ') pick(S.last); else if (e.code === 'Tab') $('tab').hidden = false; keys.add(e.code); });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Tab') $('tab').hidden = true; }); addEventListener('blur', () => { keys.clear(); mb = 0; });
-const pick = i => { if (i !== S.want) { S.last = S.want; S.want = i; } };
+const pick = GAME.pick = i => { if (i !== S.want) { S.last = S.want; S.want = i; } };
 const cv = $('view'); cv.addEventListener('mousedown', e => { if (!GAME.on || GAME.paused) return; if (!locked) lock(); if (e.button === 0) mb |= K.FIRE; if (e.button === 2) mb |= K.ZOOM; e.preventDefault(); }); addEventListener('mouseup', e => { if (e.button === 0) mb &= ~K.FIRE; if (e.button === 2) mb &= ~K.ZOOM; }); addEventListener('contextmenu', e => { if (GAME.on) e.preventDefault(); });
 let wheelT = 0; addEventListener('wheel', e => { if (!GAME.on || GAME.paused) return; e.preventDefault(); const n = performance.now(); if (n - wheelT < 160 || Math.abs(e.deltaY) < 4) return; wheelT = n; pick((S.want + (e.deltaY > 0 ? 1 : 3)) % 4); }, { passive: false });
-addEventListener('mousemove', e => { if (!GAME.on || GAME.paused) return; let mx = e.movementX || 0, my = e.movementY || 0; if (Math.abs(mx) > 400 || Math.abs(my) > 400) return; const zoom = S.zoomK > .5 ? 1 / WEAPONS[S.P.w].zoom : 1, k = .0021 * OPT.sens * zoom * (S.slow || 1); S.yaw = wrap(S.yaw - mx * k); S.pitch = clamp(S.pitch - my * k * (OPT.invert ? -1 : 1), -1.5, 1.5); S.swayT[0] += mx * .00022; S.swayT[1] += my * .00022; });
-const lock = GAME.lock = () => { try { const p = cv.requestPointerLock({ unadjustedMovement: true }); p?.catch?.(() => { try { cv.requestPointerLock()?.catch?.(() => { }); } catch { } }); } catch { } };
+GAME.look = (mx, my, per) => { const zoom = S.zoomK > .5 ? 1 / WEAPONS[S.P.w].zoom : 1, k = per * OPT.sens * zoom * (S.slow || 1); S.yaw = wrap(S.yaw - mx * k); S.pitch = clamp(S.pitch - my * k * (OPT.invert ? -1 : 1), -1.5, 1.5); S.swayT[0] += mx * .00022; S.swayT[1] += my * .00022; };
+addEventListener('mousemove', e => { if (!GAME.on || GAME.paused || GAME.touch && !locked) return; const mx = e.movementX || 0, my = e.movementY || 0; if (Math.abs(mx) > 400 || Math.abs(my) > 400) return; GAME.look(mx, my, .0021); });
+const lock = GAME.lock = () => { if (GAME.touch) return; try { const p = cv.requestPointerLock({ unadjustedMovement: true }); p?.catch?.(() => { try { cv.requestPointerLock()?.catch?.(() => { }); } catch { } }); } catch { } };
 document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === cv; if (was && !locked && GAME.on && !GAME.paused) GAME.pause(); });
 // ---------- match life cycle
 GAME.start = link => { S = GAME.s = fresh(); GAME.link = link; link.onmsg = msg; link.onclose = s => { GAME.stop(); GAME.closed?.(s); }; GAME.on = true; $('hud').hidden = false; $('feed').textContent = ''; $('board').textContent = ''; };
 GAME.stop = () => { if (!GAME.on) return; GAME.on = false; GAME.paused = true; document.exitPointerLock?.(); GAME.link?.close(); GAME.link = null; for (const b of S.bots.values()) b.dispose(); for (const c of S.corpses) c.r.dispose(); S.bots.clear(); S.corpses = []; $('hud').hidden = true; $('tab').hidden = true; GFX.zone.visible = false; GFX.U.uZone.value.set(0, 0, 0, 0); gunShow(-1); };
-GAME.resume = () => { GAME.paused = false; keys.clear(); mb = 0; lock(); }; GAME.pause = () => { if (GAME.paused) return; GAME.paused = true; keys.clear(); mb = 0; document.exitPointerLock?.(); GAME.onpause?.(); };
+GAME.resume = () => { GAME.paused = false; keys.clear(); mb = 0; GAME.untouch?.(); lock(); }; GAME.pause = () => { if (GAME.paused) return; GAME.paused = true; keys.clear(); mb = 0; document.exitPointerLock?.(); GAME.onpause?.(); };
 const col = id => { const p = S.ps.get(id); return !p ? ICE : S.o.teams ? GFX.COLORS[p.tm ? 1 : 0] : GFX.COLORS[p.c % 8]; }, name = id => id === S.me ? 'You' : S.ps.get(id)?.n || 'Someone', foe = id => id !== S.me && !(S.o.teams && S.ps.get(id)?.tm === S.ps.get(S.me)?.tm);
 const roster = ps => { S.ps = new Map(ps.map(p => [p.id, p])); for (const [id, b] of S.bots) if (!S.ps.has(id)) { b.dispose(); S.bots.delete(id); } board(); };
 const say = (a, b = '', c) => { const e = $('call'); e.innerHTML = ''; const h = document.createElement('b'), s = document.createElement('span'); h.textContent = a; s.textContent = b; if (c) h.style.color = GFX.css(c); e.append(h, s); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
@@ -80,7 +81,7 @@ const gunShow = i => { if (cur === i) return; if (guns) guns.forEach((g, j) => g
 const muzzle = (o = .85) => { const c = GFX.cam, f = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion), r = new THREE.Vector3(1, 0, 0).applyQuaternion(c.quaternion), u = new THREE.Vector3(0, 1, 0).applyQuaternion(c.quaternion), z = 1 - S.zoomK * .75; return c.position.clone().addScaledVector(f, o).addScaledVector(r, .17 * z).addScaledVector(u, -.13); };
 // ---------- fixed step
 const step = () => {
-  const P = S.P; S.t += DT; let b = GAME.paused ? 0 : GAME.input(); if (S.state !== 'play') b &= ~K.FIRE;
+  const P = S.P; S.t += DT; let b = GAME.paused ? 0 : GAME.input(); GAME.tapped?.(); if (S.state !== 'play') b &= ~K.FIRE;
   if (OPT.trackpad && S.alive && !GAME.paused) { const near = aim(); S.slow = near.a < .10 ? .5 : 1; if (near.id && near.a < .16) { const k = Math.min(1, 2.6 * DT); S.yaw = wrap(S.yaw + near.dy * k); S.pitch += near.dp * k; } if (near.on && P.w !== 3) { S.autoOn += DT; if (S.autoOn > .07) b |= K.FIRE; } else S.autoOn = 0; } else S.slow = 1;
   const c = { seq: ++S.seq, b, yaw: S.yaw, pitch: S.pitch, w: S.want, t: S.renderT || 0 }; S.prev.x = P.x; S.prev.y = P.y; S.prev.z = P.z;
   if (S.alive) {
