@@ -71,6 +71,7 @@ class Room {
       if (p.bot) p.q.push(this.think(p));
       p.budget = Math.min(p.budget + 1.08, 14); let n = p.bot ? 1 : Math.min(p.q.length, p.q.length > 6 ? 3 : p.q.length > 1 ? 2 : 1);
       while (n-- > 0 && p.budget >= 1 && p.q.length && p.hp > 0) { p.budget--; this.cmd(p, p.q.shift()); }
+      if (MAP.pit && p.hp > 0 && p.s.y < MAP.pit) { this.fall(p); continue; }
       p.prot = Math.max(0, p.prot - DT); if (p.hp > 0 && p.hp < 100 && this.t - (p.hitT || 0) > HEAL[0]) p.hp = Math.min(100, p.hp + HEAL[1] * DT); p.over = Math.max(0, p.over - DT);
       // standing around gives your position away
       if (Math.hypot(p.s.x - p.sx, p.s.z - p.sz) > 4.5) { p.sx = p.s.x; p.sz = p.s.z; p.still = 0; p.seen = 0; } else if (!inZone(ZONES[this.zi], p.s)) { p.still += DT; if (p.still > 8) { if (!p.seen && !p.bot) this.send(p.id, { k: 'seen' }); p.seen = 1; } } else p.still = 0;
@@ -132,10 +133,12 @@ class Room {
     const m = { k: 'hurt', id: q.id, by: p ? p.id : 0, d, head: head ? 1 : 0, hp: Math.max(0, q.hp), sh: q.sh, x: fx, z: fz }; for (const o of [q, p]) if (o && !o.bot) { this.send(o.id, m); if (o === p && q === p) break; }
     if (q.hp <= 0) this.kill(q, p, w, head);
   }
+  // over the edge: whoever hit them last gets the point
+  fall(q) { let by = null, t = this.t - 5; for (const [id, at] of q.dmgBy) if (at > t && this.pl.has(id)) { t = at; by = this.pl.get(id); } this.kill(q, by, -1, 0); }
   kill(q, p, w, head) {
     q.hp = 0; q.dead = 1; q.deaths++; q.resp = 2.6; q.over = 0; const end = q.streak; q.streak = 0; let pts = 0; const tags = [];
     if (p && p !== q) {
-      p.kills++; p.streak++; pts = 5; if (q.inz) { pts += 3; tags.push('Zone clear'); } if (p.over > 0) tags.push('Overdrive'); if (head) { pts++; tags.push('Headshot'); } if (this.t - p.lastK < 4) { p.multi++; pts += 2; tags.push(['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Unstoppable'][Math.min(5, p.multi)]); } else p.multi = 1; p.lastK = this.t; if (end >= 4) { pts += 3; tags.push('Streak ended'); } if (p.streak === 5) tags.push('Five in a row');
+      p.kills++; p.streak++; pts = 5; if (q.inz) { pts += 3; tags.push('Zone clear'); } if (w < 0) tags.push('Over the edge'); if (p.over > 0) tags.push('Overdrive'); if (head) { pts++; tags.push('Headshot'); } if (this.t - p.lastK < 4) { p.multi++; pts += 2; tags.push(['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Unstoppable'][Math.min(5, p.multi)]); } else p.multi = 1; p.lastK = this.t; if (end >= 4) { pts += 3; tags.push('Streak ended'); } if (p.streak === 5) tags.push('Five in a row');
       p.score += pts; if (p.hp > 0) p.hp = Math.min(100, p.hp + 20);
       for (const [id, t] of q.dmgBy) { const a = this.pl.get(id); if (a && a !== p && this.t - t < 5) { a.score += 2; if (!a.bot) this.send(a.id, { k: 'assist', id: q.id }); } }
     } else q.score = Math.max(0, q.score - 2);
@@ -186,7 +189,9 @@ class Room {
       const l = Math.hypot(dx, dz) || 1; mx = dx / l; mz = dz / l; if (e.k === 1 && s.g && l < 1.35 && e.n.y > s.y + .4) keys |= K.JUMP;
       if (e.k === 3 && !s.g) { mx *= Math.min(1, l * .4); mz *= Math.min(1, l * .4); if (l < .5) mx = mz = 0; }
       b.stuck += DT; if (b.stuck > 1.6) { keys |= K.JUMP; if (b.stuck > 2.4) { b.path = null; b.stuck = 0; } } wantYaw = Math.atan2(-mx || -1e-6, -mz || -1e-6);
+      if (e.k === 4 && s.g && !SIM.floor(s.x + mx * .5, s.y, s.z + mz * .5, 1)) keys |= K.JUMP;
     }
+    const px = mx, pz = mz;
     if (tgt) {
       const dx = tgt.s.x - ex, dz = tgt.s.z - ez, d = Math.hypot(dx, dz), W = WEAPONS[s.w]; b.see += DT; b.wt = (b.wt || 0) - DT;
       if (b.wt <= 0) { b.wt = 1.2 + Math.random() * 1.5; b.w = !this.o.arsenal && this.o.only !== undefined ? this.o.only : d < 8 ? 1 : d > 26 ? (Math.random() < .6 ? 2 : 0) : [0, 0, 3, 1, 2][Math.floor(Math.random() * (d < 14 ? 4 : 3))]; }
@@ -195,12 +200,21 @@ class Room {
       wantYaw = Math.atan2(-tx, -tz) + b.ex; wantP = Math.atan2(ty, hd) + b.ey; const off = Math.abs(wrap(wantYaw - b.yaw)) + Math.abs(wantP - b.pitch);
       if (b.see > D.react && off < Math.max(.05, .7 / Math.max(d, 1)) && s.rel <= 0) { b.burst = (b.burst || 0) - DT; if (b.burst < -.35 / D.fire * (1.2 - D.fire)) b.burst = .25 + Math.random() * .6; if (b.burst > 0 || !W.auto) if (!(W.proj && d < 3.5)) keys |= K.FIRE; }
       b.st -= DT; if (b.st <= 0) { b.st = .3 + Math.random() * .7; b.strafe = Math.random() < .5 ? 1 : -1; if (s.g && Math.random() < .22) keys |= K.JUMP; if (Math.random() < .16 * D.dash) keys |= K.DASH; }
-      if (d < 22) { const sx = -dz / (d || 1) * b.strafe, sz = dx / (d || 1) * b.strafe, onway = b.path && b.path[b.pi] && b.path[b.pi].k; const kf = onway ? .15 : .75; const nx = mx * (1 - kf) + sx * kf, nz = mz * (1 - kf) + sz * kf; if (!SIM.hitBox(s.x + nx * .8, s.y + .55, s.z + nz * .8, .3, 1.2)) { mx = nx; mz = nz; b.stuck = Math.max(0, b.stuck - DT * .6); } else b.strafe *= -1; }
+      if (d < 22) { const sx = -dz / (d || 1) * b.strafe, sz = dx / (d || 1) * b.strafe, onway = b.path && b.path[b.pi] && b.path[b.pi].k; const kf = onway === 4 ? 0 : onway ? .15 : .75; const nx = mx * (1 - kf) + sx * kf, nz = mz * (1 - kf) + sz * kf; if (!SIM.hitBox(s.x + nx * .8, s.y + .55, s.z + nz * .8, .3, 1.2)) { mx = nx; mz = nz; b.stuck = Math.max(0, b.stuck - DT * .6); } else b.strafe *= -1; }
     } else { b.w = this.o.only !== undefined ? this.o.only : b.w; if (s.g && b.path && b.path.length - b.pi > 9 && s.dashCd <= 0 && Math.random() < .012 * D.dash) keys |= K.DASH; if (s.ammo[s.w] < WEAPONS[s.w].mag * .5 && s.rel <= 0) keys |= K.RELOAD; }
+    if (MAP.pit) [mx, mz, keys] = this.mind(p, mx, mz, px, pz, keys);
     const tr = D.turn * DT * (tgt ? 1 : .8), dy = wrap(wantYaw - b.yaw); b.yaw = wrap(b.yaw + Math.max(-tr, Math.min(tr, dy * .22))); b.pitch += Math.max(-tr, Math.min(tr, (wantP - b.pitch) * .2));
     const f = -Math.sin(b.yaw) * mx - Math.cos(b.yaw) * mz, r = Math.cos(b.yaw) * mx - Math.sin(b.yaw) * mz; if (f > .38) keys |= K.F; if (f < -.38) keys |= K.B; if (r > .38) keys |= K.R; if (r < -.38) keys |= K.L;
     if (keys & (K.JUMP | K.DASH) & s.lb) keys &= ~(s.lb & (K.JUMP | K.DASH));
-    return { seq: ++b.seq, b: keys, yaw: b.yaw, pitch: b.pitch, w: b.w, t: 0 };
+    return { seq: ++b.seq, b: keys, m: MAP.pit ? SIM.stick(r, f) : 0, yaw: b.yaw, pitch: b.pitch, w: b.w, t: 0 };
+  }
+  // keep a bot away from the edge: first its wish, then its way, then back to safe ground
+  mind(p, mx, mz, px, pz, keys) {
+    const s = p.s, b = p.bot, e = b.path && b.path[b.pi], ok = (x, z, d) => SIM.floor(s.x + x * d + s.vx * .1, s.y, s.z + z * d + s.vz * .1, 6);
+    if (e && e.k === 4) return [px, pz, keys & ~K.DASH]; if (keys & K.DASH && !ok(mx, mz, 3.6)) keys &= ~K.DASH;
+    if (s.g) { if (ok(mx, mz, .7)) return [mx, mz, keys]; keys &= ~K.JUMP; if ((px || pz) && ok(px, pz, .6)) return [px, pz, keys]; }
+    else if (e && e.k === 3 || ok(mx, mz, 1.2) && ok(0, 0, 0)) return [mx, mz, keys];
+    const n = NAV.nearest(s.x, s.y, s.z); if (!n) return [0, 0, keys]; if (!s.g && s.vy < -1 && s.jumps < 2 && !SIM.floor(s.x, s.y, s.z, 6)) keys |= K.JUMP; const dx = n.x - s.x, dz = n.z - s.z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l, keys];
   }
 }
 root.Room = Room; root.ZONES = ZONES; root.inZone = inZone; root.zoneNodes = zoneNodes;

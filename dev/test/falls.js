@@ -1,0 +1,5 @@
+// How often bots fall off a map with open edges, and where. MAP=1 node dev/test/falls.js [difficulty] [matches]
+require('./load.js'); let falls = 0, own = 0, kills = 0, T = 0, leaps = 0; const at = {};
+for (let m = 0; m < +(process.argv[3] || 3); m++) { const r = new Room(() => { }, { diff: +(process.argv[2] ?? 1) }), k = r.kill.bind(r), last = new Map(); r.kill = (q, p, w, h) => { if (w < 0) { falls++; if (!p) own++; const l = last.get(q.id); if (l) { const key = l.map(v => Math.round(v / 2) * 2).join(','); at[key] = (at[key] || 0) + 1; } } else kills++; k(q, p, w, h); };
+  while (r.state === 'play') { r.step(); T += SIM.DT; for (const p of r.pl.values()) if (p.hp > 0 && p.s.g) { last.set(p.id, [p.s.x, p.s.y, p.s.z]); const e = p.bot.path && p.bot.path[p.bot.pi]; if (e && e.k === 4 && !p.lp) leaps++; p.lp = e && e.k === 4; } } }
+console.log(`${(T / 60).toFixed(1)} min, ${kills} kills, ${falls} falls (${own} without help), about ${leaps} leaps`); console.log(Object.entries(at).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, n]) => `${k}: ${n}`).join('  '));
