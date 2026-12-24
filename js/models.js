@@ -29,7 +29,7 @@ void main(){ vec3 n=normalize(vN),v=normalize(FOG>.5?uCam-vW:-vW); if(dot(n,v)<0
  if(FOG>.5) c=fogIt(c,vW); gl_FragColor=vec4(c,1.); }`;
 GFX.robotMat = () => new THREE.ShaderMaterial({ uniforms: Object.assign(partU(), U), vertexShader: C0 + vs(1), fragmentShader: C0 + fs() });
 GFX.mat.prop = new THREE.ShaderMaterial({ uniforms: Object.assign({}, U), vertexShader: C0 + vs(0, 1), fragmentShader: C0 + fs(1) });
-const ovs = `attribute vec3 aOut; attribute float aPart; uniform mat4 uP[12]; varying vec3 vW; void main(){ mat4 P=modelMatrix*uP[int(aPart+.5)]; vec4 w=P*vec4(position,1.); vec3 n=normalize(mat3(P)*aOut); float d=length(vec3(w.x,w.y*uFlip,w.z)-uCam); w.xyz+=n*clamp(.003+d*.0017,.006,.06); vW=vec3(w.x,w.y*uFlip,w.z); gl_Position=projectionMatrix*viewMatrix*w; }`, ofs = `varying vec3 vW; uniform vec3 uOC; void main(){ gl_FragColor=vec4(uOC,1.); }`;
+const ovs = `attribute vec3 aOut; attribute float aPart; uniform mat4 uP[12]; varying vec3 vW; void main(){ mat4 P=modelMatrix*uP[int(aPart+.5)]; vec4 w=P*vec4(position,1.); vec3 n=normalize(mat3(P)*aOut); float d=length(vec3(w.x,w.y*uFlip,w.z)-uCam); w.xyz+=n*clamp(.003+d*.0013,.006,.05); vW=vec3(w.x,w.y*uFlip,w.z); gl_Position=projectionMatrix*viewMatrix*w; }`, ofs = `varying vec3 vW; uniform vec3 uOC; void main(){ gl_FragColor=vec4(uOC,1.); }`;
 
 // ---------- hands. A fist around a bar along y; side 1 is a right hand
 const fist = (f, side, r = .024, cuff = true) => { const D = S.rubber, P = S.shell, at = (a, q, y) => [Math.cos(a) * q * side, y, Math.sin(a) * q];
