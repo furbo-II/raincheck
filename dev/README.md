@@ -6,6 +6,8 @@ First run `ln -sfn .. dev/public` from the repository root. The tests and the ba
 
 - `node dev/test/nav.js`, `bots.js 1`, `feel.js`, `deadends.js`, `traps.js`, `zones.js`, `life.js`: rules, movement and bots, no browser.
 - `node dev/test/play.js /tmp/out 2,6`: plays in headless Chromium and saves pictures. `phone.js /tmp/out` does so with real touch events.
+- `breaks.js`, `nade.js`, `strike.js`: breakable things, grenades and the orbital strike. `film.js`: opening flight and podium. `long.js`: short matches one after another, watching errors and memory.
+- `trailer.js`: repeatable film shots, see the top of the file.
 - `node dev/test/online.js 2 10`: one host and two guests over WebRTC. Needs the `peer` package in `/tmp/ps/node_modules`.
 - `dev/tools/bake.sh 2`: rebuilds `assets/baked.js`. Needed after any change to `shared/map.js` or `shared/faces.js`.
 - `MAP=1` in front of any test or of `bake.sh` picks the second map. `falls.js` counts falls and leaps there, `views.js` takes pictures from fixed places.
