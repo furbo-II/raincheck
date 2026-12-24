@@ -38,6 +38,6 @@ const goal = (r, p) => {
   return rank === n && n > 1 ? near(own.x + (c.x - own.x) * .35, own.y, own.z + (c.z - own.z) * .35, 8) : NAV.nearest(c.x, c.y, c.z);
 };
 // spawn on your own half, neither in front of an enemy nor right next to the core
-const spawnAt = (r, p, s, clear) => Math.min(clear, 22) + (Math.sign(s.x) === Math.sign(MAP.gates[p.team].x) ? 30 + Math.min(18, Math.abs(s.x)) * .4 : 0) - Math.max(0, 24 - Math.hypot(s.x - MAP.core.x, s.z - MAP.core.z)) * 2;
+const spawnAt = (r, p, s, clear) => Math.min(clear, 22) + (Math.sign(s.x) === Math.sign(MAP.gates[p.team].x) ? 30 + Math.min(18, Math.abs(s.x)) * .4 : 0) - Math.max(0, 29 - Math.hypot(s.x - MAP.core.x, s.z - MAP.core.z)) * 2;
 root.CORE = { TOUGH, GOALS, HOT, LOOSE, REACH, reset, step, drop, over, goal, spawnAt };
 })(typeof globalThis !== 'undefined' ? globalThis : self);

@@ -26,6 +26,7 @@ const K = {
   fire2: o => { tone(o, 'sawtooth', 3400, 90, .42, .42); tone(o, 'square', 95, 38, .4, .5); hiss(o, 'bandpass', 7000, 600, .5, .9, 1.2); tone(o, 'sine', 2300, 2250, .7, .07); tone(o, 'sine', 120, 30, .3, 1.1); },
   fire3: o => { tone(o, 'sine', 330, 60, .3, .9); tone(o, 'triangle', 900, 130, .22, .4); hiss(o, 'lowpass', 1500, 200, .26, .8); },
   blast: o => { hiss(o, 'lowpass', 3400, 45, 1.5, 3, .5); tone(o, 'sine', 95, 18, 1.1, 2.4); tone(o, 'sine', 48, 20, 1.4, 1.4, .04); hiss(o, 'highpass', 2500, 900, .35, .6); for (let i = 0; i < 5; i++) tone(o, 'square', R(500, 1500), R(200, 500), .05, .06, R(.25, 1)); },
+  rubble: o => { hiss(o, 'lowpass', 900, 160, .42, .9, .6); tone(o, 'sine', 95, 38, .28, .8); for (let i = 0; i < 6; i++) hiss(o, 'bandpass', R(500, 1900), 400, .05, R(.2, .5), 3, .04 + Math.random() * .45); }, crack: o => { hiss(o, 'bandpass', 2100, 700, .07, .6, 2); hiss(o, 'lowpass', 600, 200, .12, .5, 1, .02); },
   toss: o => { hiss(o, 'bandpass', 700, 2200, .16, .5, 1.5); hiss(o, 'bandpass', 3200, 3600, .03, .4, 6); }, clink: o => { tone(o, 'triangle', R(1900, 2300), 1500, .06, .3); tone(o, 'sine', R(3100, 3600), 3000, .10, .14); hiss(o, 'highpass', 3000, 2500, .02, .3); },
   glass: o => { hiss(o, 'highpass', 6500, 4200, .22, .9); for (let i = 0; i < 12; i++) tone(o, 'sine', R(2400, 7200), R(2000, 6000), R(.05, .18), R(.05, .16), R(0, .38)); },
   crate: o => { hiss(o, 'lowpass', 1800, 140, .28, 1.5, .7); tone(o, 'triangle', 190, 60, .16, .7); for (let i = 0; i < 6; i++) hiss(o, 'bandpass', R(500, 1500), 300, .05, .35, 2); },

@@ -12,10 +12,10 @@ const U = GFX.U = {
   uSheet: { value: null }, uFlash: { value: 0 }, uZone: { value: new THREE.Vector4(0, 0, 0, 0) }, uZoneC: { value: V3() }, uZoneY: { value: new THREE.Vector2(-9, 9) },
   // sky: horizon, zenith, two glows near the horizon, clouds. uMist hides the depths below a rooftop map
   uSky: { value: Array.from({ length: 5 }, () => V3()) }, uSun: { value: new THREE.Vector4(0, 1, 0, 0) }, uSunC: { value: V3() }, uMist: { value: 0 },
-  uBr: { value: Array.from({ length: 32 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uOff: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uOffN: { value: 0 }
+  uBr: { value: Array.from({ length: 56 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uOff: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uOffN: { value: 0 }
 };
 const COMMON = `
-uniform float uTime,uFlip,uFlash; uniform vec3 uCam; uniform vec4 uDL[${NDL}]; uniform vec3 uDC[${NDL}]; uniform int uNL; uniform vec3 uSky[5],uSunC; uniform vec4 uSun; uniform float uMist; uniform vec4 uBr[32];
+uniform float uTime,uFlip,uFlash; uniform vec3 uCam; uniform vec4 uDL[${NDL}]; uniform vec3 uDC[${NDL}]; uniform int uNL; uniform vec3 uSky[5],uSunC; uniform vec4 uSun; uniform float uMist; uniform vec4 uBr[56];
 // how broken a thing is, 0 whole to 1 gone. i is its number plus one, 0 for things that cannot break
 float brk(float i){ int k=int(i+.5)-1; return k<0?0.:uBr[k/4][k%4]; }
 float h21(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
@@ -29,7 +29,7 @@ vec3 fogIt(vec3 c, vec3 w){ vec3 d=w-uCam; float l=length(d); d/=max(l,.001); fl
 `;
 GFX.mat = {};
 const mk = (name, vs, fs, o = {}, extra = {}) => GFX.mat[name] = new THREE.ShaderMaterial({ uniforms: Object.assign({}, U, extra), vertexShader: COMMON + vs, fragmentShader: COMMON + fs, ...o });
-GFX.mk = mk; GFX.COMMON = COMMON; GFX.broken = new Float32Array(128); GFX.setBroken = (i, v) => { if (GFX.broken[i] !== v) { GFX.broken[i] = v; U.uBr.value[i >> 2].setComponent(i & 3, v); } }; GFX.lit = l => l.brk >= 0 ? 1 - GFX.broken[l.brk] : 1;
+GFX.mk = mk; GFX.COMMON = COMMON; GFX.broken = new Float32Array(224); GFX.setBroken = (i, v) => { if (GFX.broken[i] !== v) { GFX.broken[i] = v; U.uBr.value[i >> 2].setComponent(i & 3, v); } }; GFX.lit = l => l.brk >= 0 ? 1 - GFX.broken[l.brk] : 1;
 
 // ---------- city surfaces
 mk('city', `attribute vec3 aT; attribute vec3 aM; attribute vec2 aU,aL; varying vec3 vW,vN,vT; varying vec2 vU,vL; flat varying vec3 vM; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normal; vT=aT; vU=aU; vL=aL; vM=aM; gl_Position=projectionMatrix*viewMatrix*w; if(uFlip<0.&&aM.x>3.5&&aM.x<4.5) gl_Position=vec4(2.,2.,2.,1.); }`, // the ground is left out of its own reflection here; a discard would cost phones their hidden-surface removal
@@ -59,7 +59,7 @@ void main(){ int m=int(vM.x+.5); vec3 n=normalize(vN); vec3 v=uCam-vW; if(uFlip<
  vec3 dl=dyn(vW,nn); c=alb*(L*.62+dl)+spec+emi;
  vec3 hv; if(uFlip>0.) for(int i=0;i<${NDL};i++){ if(i>=uNL) break; vec3 d=uDL[i].xyz-vW; float q=dot(d,d); if(q<uDL[i].w*uDL[i].w){ hv=normalize(normalize(d)+v); c+=uDC[i]*pow(max(0.,dot(nn,hv)),60.)*(gnd?.9:.35)*(1.-rough)/(1.+q*.2); } }
  // capture zone outline, projected on whatever stands in it
- if(uZone.z>0.&&n.y>.5&&vW.y>uZoneY.x&&vW.y<uZoneY.y){ vec2 q=abs(vW.xz-uZone.xy)-uZone.zw; float d=max(q.x,q.y); float e=smoothstep(.16,.03,abs(d+.1))+step(d,0.)*(.05+.10*smoothstep(.90,1.,sin((vW.x+vW.z)*2.2-uTime*2.5))); c+=uZoneC*e; }
+ if(uZone.z>0.&&n.y>.5&&vW.y>uZoneY.x&&vW.y<uZoneY.y){ vec2 q=abs(vW.xz-uZone.xy)-uZone.zw; float d=max(q.x,q.y); float e=smoothstep(.16,.03,abs(d+.1))+step(d,0.)*(.03+.08*smoothstep(.90,1.,sin((vW.x+vW.z)*2.2-uTime*2.5))); c+=uZoneC*e; }
  gl_FragColor=vec4(fogIt(c,vW),1.); }`, { glslVersion: null });
 
 // ---------- lit solids (cars, robots, guns). ambient cube from the baked probes
@@ -74,7 +74,7 @@ mk('glow', `attribute vec3 aCol; attribute float aPart; varying vec3 vC,vW; void
 mk('shaft', `attribute vec3 aCol; attribute float aK,aId; varying vec3 vC,vW,vN; varying float vK; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vC=aCol*(1.-brk(aId)); vN=normal; vK=aK; gl_Position=projectionMatrix*viewMatrix*w; }`, `varying vec3 vC,vW,vN; varying float vK; void main(){ vec3 v=normalize(uCam-vW); float f=abs(dot(normalize(vN),v)); float near=smoothstep(.5,4.,length(uCam-vW)); gl_FragColor=vec4(vC*pow(f,1.6)*vK*vK*near*(.8+.2*vn(vW.xz*2.+uTime*.3)),1.); }`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 mk('holo', `attribute vec3 aCol; varying vec3 vW,vN; void main(){ vec3 p=position; float g=step(.985,h21(vec2(floor(uTime*9.),floor(p.y*6.)))); p.x+=g*.12; vec4 w=modelMatrix*vec4(p,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`, `varying vec3 vW,vN; void main(){ vec3 v=normalize(uCam-vW); float f=pow(1.-abs(dot(normalize(vN),v)),1.5); float s=.55+.45*step(.45,fract(vW.y*16.-uTime*1.2)); vec3 c=mix(vec3(.05,.75,1.),vec3(1.,.2,.7),smoothstep(3.,6.2,vW.y+sin(uTime*.7)*.6)); gl_FragColor=vec4(c*(.10+f*1.0)*s,1.); }`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 mk('sky', `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*vec3(position.x,position.y*uFlip,position.z),1.); gl_Position=p.xyww; }`, `varying vec3 vD; void main(){ gl_FragColor=vec4(skyCol(normalize(vD)),1.); }`, { side: THREE.DoubleSide, depthWrite: false });
-mk('zone', `attribute vec2 aU; varying vec2 vU; varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vU=aU; gl_Position=projectionMatrix*viewMatrix*w; }`, `varying vec2 vU; varying vec3 vW; uniform vec3 uZoneC; void main(){ float h=vU.y; float a=pow(1.-h,2.4)*.36+smoothstep(.03,.0,h)*.8; a*=.75+.25*sin(vU.x*3.+uTime*2.); a+=smoothstep(.93,1.,sin(vU.x*6.283*.5))*pow(1.-h,1.5)*.25; a*=smoothstep(.4,2.6,length(uCam-vW)); gl_FragColor=vec4(uZoneC*a,1.); }`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+mk('zone', `attribute vec2 aU; varying vec2 vU; varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vU=aU; gl_Position=projectionMatrix*viewMatrix*w; }`, `varying vec2 vU; varying vec3 vW; uniform vec3 uZoneC; void main(){ float h=vU.y; float a=pow(1.-h,3.2)*.20+smoothstep(.03,.0,h)*.8; a*=.75+.25*sin(vU.x*3.+uTime*2.); a+=smoothstep(.93,1.,sin(vU.x*6.283*.5))*pow(1.-h,1.5)*.25; a*=smoothstep(.4,2.6,length(uCam-vW)); gl_FragColor=vec4(uZoneC*a,1.); }`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 
 // ---------- marks left by shots: a dark scorch whose middle glows and cools
 mk('mark', `attribute vec2 aU; attribute vec4 aC; varying vec2 vU; varying vec4 vC; varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vU=aU; vC=aC; gl_Position=projectionMatrix*viewMatrix*w; gl_Position.z-=.0006*gl_Position.w; }`, `varying vec2 vU; varying vec4 vC; varying vec3 vW; void main(){ float age=uTime-vC.w,r=length(vU); r+=(vn(vU*3.+vC.w*7.)-.5)*.5; float a=smoothstep(.95,.25,r)*.82*smoothstep(24.,16.,age); if(age<0.||age>24.) a=0.; vec3 c=vC.rgb*exp(-age*3.6)*pow(smoothstep(.5,.0,r),2.)*(.4+vn(vU*9.)*1.2)*2.*step(0.,age); gl_FragColor=vec4(vec3(.012,.012,.016)*a+c,a); }`, { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -125,20 +125,32 @@ class Sprites {
     this.cap = cap; this.n = 0; const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const mkA = k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; }; g.setAttribute('iP', this.p = mkA(4)); g.setAttribute('iC', this.c = mkA(4)); g.setAttribute('iD', this.d = mkA(4));
     const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      vertexShader: COMMON + `attribute vec4 iP,iC,iD; varying vec2 vU; varying vec4 vC; varying float vK,vF; void main(){ vU=position.xy; vC=iC; vK=iD.w; vec3 p=iP.xyz; p.y*=uFlip; vec4 m; float L=length(iD.xyz);
- if(vK>4.5){ vec3 dir=iD.xyz; dir.y*=uFlip; vec3 a=p+dir*(position.y*.5+.5); vec3 e=(uFlip<0.?vec3(uCam.x,uCam.y,uCam.z):uCam)-a; vec3 sd=normalize(cross(dir,e)); m=viewMatrix*vec4(a+sd*position.x*iP.w,1.); }
+      vertexShader: COMMON + `attribute vec4 iP,iC,iD; varying vec2 vU; varying vec4 vC; varying float vK,vF,vS; void main(){ vU=position.xy; vC=iC; vK=iD.w; vS=iD.z; vec3 p=iP.xyz; p.y*=uFlip; vec4 m; float L=length(iD.xyz);
+ if(vK>19.5){ vec3 dir=iD.xyz; dir.y*=uFlip; vec3 a=p+dir*(position.y*.5+.5); vec3 e=(uFlip<0.?vec3(uCam.x,uCam.y,uCam.z):uCam)-a; vec3 sd=normalize(cross(dir,e)); m=viewMatrix*vec4(a+sd*position.x*iP.w,1.); }
  else { m=viewMatrix*vec4(p,1.); float a=iD.x; vec2 q=position.xy; q=vec2(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a)); m.xy+=q*iP.w; m.z+=iD.y; }
  vF=exp(-length(m.xyz)*.010); gl_Position=projectionMatrix*m; }`,
-      fragmentShader: `varying vec2 vU; varying vec4 vC; varying float vK,vF; void main(){ float r=length(vU),a; if(vK>4.5){ float s=1.-abs(vU.x); a=s*s*.5+smoothstep(.75,1.,s)*1.4; a*=vK>5.5?smoothstep(-1.,.6,vU.y)*smoothstep(1.,.92,vU.y):1.; } else { if(r>1.) discard;
- if(vK<.5){ a=1.-r; a=a*a*a+.3*smoothstep(.22,.0,r); } else if(vK<1.5) a=smoothstep(1.,.1,r)*.8; else if(vK<2.5) a=smoothstep(.12,.02,abs(r-.86)); else if(vK<3.5){ vec2 q=abs(vU); a=max(0.,1.-r)*(.02/(q.x*q.y+.02)); a*=a; a+=smoothstep(.25,.0,r); } else a=pow(1.-r,1.4); }
- a*=vF; gl_FragColor=vec4(vC.rgb*a,a*vC.a); }` });
+      fragmentShader: `varying vec2 vU; varying vec4 vC; varying float vK,vF,vS; uniform sampler2D uSheet; uniform float uTime; float cl(vec2 u){ return min(1.,texture2D(uSheet,u).g*4.4); } void main(){ float r=length(vU),a,al=1.; vec3 c=vC.rgb;
+ if(vK>19.5){ float s=1.-abs(vU.x); a=s*s*.5+smoothstep(.75,1.,s)*1.4; a*=vK>20.5?smoothstep(-1.,.6,vU.y)*smoothstep(1.,.92,vU.y):1.; }
+ else { if(r>1.) discard;
+  if(vK<.5){ a=1.-r; a=a*a*a+.3*smoothstep(.22,.0,r); }
+  else if(vK<1.5){ // smoke: a cloud that wears away as it thins out, lighter on top
+   float q=cl(vU*.17+vS)*.62+cl(vU*.41+vS*1.7)*.38; a=smoothstep(1.,.25,r+(.42-q)*.9); a*=smoothstep(.0,.35,q-(.30-vC.a*.6))*.95; c*=.65+.55*vU.y*.5+q*.9; }
+  else if(vK<2.5) a=smoothstep(.12,.02,abs(r-.86));
+  else if(vK<3.5){ vec2 q=abs(vU); a=max(0.,1.-r)*(.02/(q.x*q.y+.02)); a*=a; a+=smoothstep(.25,.0,r); }
+  else if(vK<4.5) a=pow(1.-r,1.4);
+  else if(vK<5.5){ // fire: white in the middle, colour outside, dark tips; vC.a is what is left of its life
+   float q=cl(vU*.085+vS-vec2(0.,uTime*.05))*.68+cl(vU*.21+vS*1.3)*.32; float T=min(1.,vC.a),f=1.-r*.85+(q-.42)*1.7-(1.-T)*1.3; f*=smoothstep(1.,.8,r); a=smoothstep(.06,.55,f); float hot=smoothstep(.62,1.35,f)*T*T,m=max(c.r,max(c.g,c.b)); c=mix(c*c/m*.16,c,smoothstep(.12,.85,f)); c=mix(c,m*vec3(1.2,1.1,.95),hot)*(.5+1.3*hot)*(.35+.65*T); gl_FragColor=vec4(c*a*vF,a*.92*vF); return; }
+  else if(vK<6.5) { a=smoothstep(.80,.95,r)*smoothstep(1.,.95,r); a*=smoothstep(.36,.62,cl(vU*.23+vS))*(.55+.45*vU.y); a+=.02*r*smoothstep(1.,.9,r); } // pressure wave
+  else { // muzzle flash: a few uneven tongues around a white core
+   float t=atan(vU.y,vU.x),n=3.+floor(fract(vS*7.)*3.); float p=pow(abs(cos(t*n*.5+vS*20.)),7.)*(.55+.45*sin(t*2.+vS*40.)); a=smoothstep(1.,.0,r/(.24+.76*p)); a=a*a*1.5+smoothstep(.34,.0,r)*1.6; c=mix(c,vec3(max(c.r,max(c.g,c.b))),smoothstep(.9,1.8,a)); } }
+ a*=vF; gl_FragColor=vec4(c*a,min(1.,a*vC.a)); }` });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; scene.add(this.mesh);
   }
   begin() { this.n = 0; }
-  // kinds: 0 glow 1 puff 2 ring 3 star 4 soft. solid 0 adds light, 1 covers
-  add(x, y, z, s, c, k = 1, solid = 0, kind = 0, rot = 0, push = 0) { if (this.n >= this.cap) return; const a = this.n++ * 4; this.p.array.set([x, y, z, s], a); this.c.array.set([c[0] * k, c[1] * k, c[2] * k, solid], a); this.d.array.set([rot, push, 0, kind], a); }
+  // kinds: 0 glow 1 smoke 2 ring 3 star 4 soft 5 fire 6 pressure wave 7 muzzle flash. solid 0 adds light, 1 covers. seed varies clouds and flames
+  add(x, y, z, s, c, k = 1, solid = 0, kind = 0, rot = 0, push = 0, seed = rot * 3.7 % 1) { if (this.n >= this.cap) return; const a = this.n++ * 4; this.p.array.set([x, y, z, s], a); this.c.array.set([c[0] * k, c[1] * k, c[2] * k, solid], a); this.d.array.set([rot, push, seed, kind], a); }
   // beam from a to b. head 1 fades toward the start
-  beam(x, y, z, X, Y, Z, w, c, k = 1, head = 0) { if (this.n >= this.cap) return; const a = this.n++ * 4; this.p.array.set([x, y, z, w], a); this.c.array.set([c[0] * k, c[1] * k, c[2] * k, 0], a); this.d.array.set([X - x, Y - y, Z - z, head ? 6 : 5], a); }
+  beam(x, y, z, X, Y, Z, w, c, k = 1, head = 0) { if (this.n >= this.cap) return; const a = this.n++ * 4; this.p.array.set([x, y, z, w], a); this.c.array.set([c[0] * k, c[1] * k, c[2] * k, 0], a); this.d.array.set([X - x, Y - y, Z - z, head ? 21 : 20], a); }
   end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; for (const a of [this.p, this.c, this.d]) { a.clearUpdateRanges?.(); a.addUpdateRange?.(0, this.n * 4); a.needsUpdate = true; } }
 }
 
@@ -220,6 +232,6 @@ GFX.frame = () => {
   if (GFX.q.refl && c.position.y < 14) { // draw the city upside down, then let the wet road show it
     U.uFlip.value = -1; U.uReflOn.value = 0; U.uRefl.value = null; GFX.world.scale.y = -1; GFX.world.updateMatrixWorld(true); GFX.rain.visible = GFX.low.visible = false; for (const q of GFX.dry) q.visible = false; r.setRenderTarget(GFX.refl); r.clear(); r.render(GFX.scene, c); GFX.world.scale.y = 1; GFX.world.updateMatrixWorld(true); U.uFlip.value = 1; U.uRefl.value = GFX.refl.texture; U.uReflOn.value = 1;
   } else U.uReflOn.value = 0;
-  GFX.low.visible = true; for (const q of GFX.dry) q.visible = true; GFX.rain.visible = GFX.q.rain > 0 && MAP.rain !== false; r.setRenderTarget(GFX.post.a); r.clear(); r.render(GFX.scene, c); if (GFX.vscene.visible) { r.clearDepth(); GFX.vcam.updateProjectionMatrix(); r.render(GFX.vscene, GFX.vcam); } GFX.post.finish();
+  GFX.low.visible = true; for (const q of GFX.dry) q.visible = !GFX.q.bare; GFX.rain.visible = GFX.q.rain > 0 && MAP.rain !== false; r.setRenderTarget(GFX.post.a); r.clear(); r.render(GFX.scene, c); if (GFX.vscene.visible) { r.clearDepth(); GFX.vcam.updateProjectionMatrix(); r.render(GFX.vscene, GFX.vcam); } GFX.post.finish();
 };
 }
