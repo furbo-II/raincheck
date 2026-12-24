@@ -114,6 +114,8 @@ class Room {
     for (let i = h.length - 1; i > 0; i--) if (h[i - 1].t <= t) { const a = h[i - 1], b = h[i], u = (t - a.t) / (b.t - a.t || 1); return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u }; } return p.s;
   }
   toss(p) { const s = p.s, j = { id: this.pid++, by: p.id, ...SIM.throwNade(s.x, s.y + EYE, s.z, s.yaw, s.pitch, s.vx, s.vz), life: SIM.NADE.fuse, over: p.over > 0, n: 1 }; p.prot = 0; this.proj.push(j); this.all({ k: 'proj', j, by: p.id }); }
+  // try a few throwing angles and return the one that ends closest to a target, or null if none gets near
+  lob(s, x, y, z, t, yaw) { let best = 3.2, a = null; for (let p = -.5; p < .95; p += .12) { const j = SIM.throwNade(x, y, z, yaw, p, s.vx, s.vz); for (let k = 0; k < SIM.NADE.fuse * 30; k++) SIM.flyNade(j, 1 / 30); const d = Math.hypot(j.x - t.x - t.vx * .5, j.y - t.y - .5, j.z - t.z - t.vz * .5); if (d < best) { best = d; a = p; } } return a; }
   flyNade(j) { const v = Math.hypot(j.vx, j.vy, j.vz) || 1; for (const b of BREAKS.along(j.x, j.y, j.z, j.vx / v, j.vy / v, j.vz / v, v * DT)) if (b.k === 'glass') this.crack(b, 99, j.by); SIM.flyNade(j, DT); return (j.life -= DT) <= 0; }
   foe(a, b) { return a !== b && !(this.o.teams && a.team === b.team); }
   fire(p, c) {
@@ -227,7 +229,7 @@ class Room {
       let lead = W.proj ? d / W.proj.v : 0; b.ex += (Math.random() - .5) * D.err * .5 - b.ex * DT * 1.6; b.ey += (Math.random() - .5) * D.err * .35 - b.ey * DT * 1.6;
       const tx = dx + tgt.s.vx * lead, tz = dz + tgt.s.vz * lead, ty = tgt.s.y + (W.proj ? .35 : 1.12 + (this.o.diff > 1 ? .2 : 0)) - ey + (W.proj ? .5 * W.proj.g * lead * lead : 0), hd = Math.hypot(tx, tz);
       wantYaw = Math.atan2(-tx, -tz) + b.ex; wantP = Math.atan2(ty, hd) + b.ey; if (b.bomb && !b.bomb.st && b.trait > .75 - D.fire * .6 && !W.proj) { const bx = b.bomb.x - ex, bz = b.bomb.z - ez; wantYaw = Math.atan2(-bx, -bz) + b.ex * .5; wantP = Math.atan2(b.bomb.y - ey, Math.hypot(bx, bz)) + b.ey * .5; }
-      b.nt = (b.nt ?? 4 + Math.random() * 8) - DT; if (b.nt <= 0 && s.gc <= 0 && d > 9 && d < 21 && b.see > D.react && Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)) < .15) { b.nt = [26, 10, 5][this.o.diff] + Math.random() * 10; keys |= K.NADE; wantP = b.pitch = -.12 + d * .017 + (tgt.s.y - s.y) * .03; }
+      b.nt = (b.nt ?? 4 + Math.random() * 8) - DT; if (b.nt <= 0 && s.gc <= 0 && d > 9 && d < 21 && b.see > D.react && Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)) < .15) { const a = this.lob(s, ex, ey, ez, tgt.s, Math.atan2(-dx, -dz)); if (a === null) b.nt = .7; else { b.nt = [26, 10, 5][this.o.diff] + Math.random() * 10; keys |= K.NADE; wantP = b.pitch = a; wantYaw = b.yaw = Math.atan2(-dx, -dz); } }
       const off = Math.abs(wrap(wantYaw - b.yaw)) + Math.abs(wantP - b.pitch);
       if (b.see > D.react && off < Math.max(.05, .7 / Math.max(d, 1)) && s.rel <= 0) { b.burst = (b.burst || 0) - DT; if (b.burst < -.35 / D.fire * (1.2 - D.fire)) b.burst = .25 + Math.random() * .6; if (b.burst > 0 || !W.auto) if (!(W.proj && d < 3.5)) keys |= K.FIRE; }
       b.st -= DT; if (b.st <= 0) { b.st = .3 + Math.random() * .7; b.strafe = Math.random() < .5 ? 1 : -1; if (s.g && Math.random() < .22) keys |= K.JUMP; if (Math.random() < .16 * D.dash) keys |= K.DASH; }
