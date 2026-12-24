@@ -10,14 +10,15 @@ const ZONES = [
   { name: 'Arcade', x0: -27, z0: 9, x1: -12, z1: 20, y0: -.5, y1: 3.9 },
   { name: 'Container yard', x0: -5, z0: 9.6, x1: 9.6, z1: 24, y0: -.5, y1: 7.5 },
   { name: 'Hotel street', x0: 13, z0: -11, x1: 29, z1: 1.5, y0: -.5, y1: 3.9 },
-  { name: 'North bridge', x0: -14, z0: -14.2, x1: 14, z1: -8, y0: 4, y1: 7.5 }
+  { name: 'North bridge', x0: -14, z0: -14.2, x1: 14, z1: -8, y0: -.5, y1: 7.5 }
 ];
 const ZTIME = 45, NEXT = 10, inZone = (z, p) => p.x > z.x0 && p.x < z.x1 && p.z > z.z0 && p.z < z.z1 && p.y > z.y0 && p.y < z.y1;
 for (const z of ZONES) z.nodes = NAV.reach.filter(n => inZone(z, n) && n.x > z.x0 + .8 && n.x < z.x1 - .8 && n.z > z.z0 + .8 && n.z < z.z1 - .8);
 const NAMES = ['Vex', 'Moth', 'Kilo', 'Juno', 'Rook', 'Static', 'Ember', 'Nyx', 'Ghost', 'Pixel', 'Echo', 'Sable'];
 const PICK = { health: 14, shield: 22, over: 50 };
-const DIFF = [ // reaction s, aim error rad, turn rad/s, burst discipline
-  { react: .55, err: .085, turn: 3.6, fire: .5, dash: .2 }, { react: .32, err: .048, turn: 5.5, fire: .75, dash: .5 }, { react: .18, err: .024, turn: 9, fire: .95, dash: .9 }];
+const HEAL = [5, 14]; // seconds without damage before repair starts, points a second
+const DIFF = [ // reaction s, aim error rad, turn rad/s, burst discipline; hit: share of full damage bots do to people; gang: how many bots may go for the same person
+  { react: .55, err: .085, turn: 3.6, fire: .5, dash: .2, hit: .5, gang: 1 }, { react: .32, err: .048, turn: 5.5, fire: .75, dash: .5, hit: .8, gang: 2 }, { react: .18, err: .024, turn: 9, fire: .95, dash: .9, hit: 1, gang: 9 }];
 const wrap = a => { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a += 6.283185; return a; };
 
 // look along the way to the zone, not at a wall
@@ -70,7 +71,7 @@ class Room {
       if (p.bot) p.q.push(this.think(p));
       p.budget = Math.min(p.budget + 1.08, 14); let n = p.bot ? 1 : Math.min(p.q.length, p.q.length > 6 ? 3 : p.q.length > 1 ? 2 : 1);
       while (n-- > 0 && p.budget >= 1 && p.q.length && p.hp > 0) { p.budget--; this.cmd(p, p.q.shift()); }
-      p.prot = Math.max(0, p.prot - DT); p.over = Math.max(0, p.over - DT);
+      p.prot = Math.max(0, p.prot - DT); if (p.hp > 0 && p.hp < 100 && this.t - (p.hitT || 0) > HEAL[0]) p.hp = Math.min(100, p.hp + HEAL[1] * DT); p.over = Math.max(0, p.over - DT);
       // standing around gives your position away
       if (Math.hypot(p.s.x - p.sx, p.s.z - p.sz) > 4.5) { p.sx = p.s.x; p.sz = p.s.z; p.still = 0; p.seen = 0; } else if (!inZone(ZONES[this.zi], p.s)) { p.still += DT; if (p.still > 8) { if (!p.seen && !p.bot) this.send(p.id, { k: 'seen' }); p.seen = 1; } } else p.still = 0;
       p.hist.push({ t: this.t, x: p.s.x, y: p.s.y, z: p.s.z }); if (p.hist.length > 40) p.hist.shift();
@@ -125,7 +126,7 @@ class Room {
     for (const [q, m] of hit) this.hurt(q, p, m.d * (p.over > 0 ? 2 : 1), m.head, ox, oz, s.w, w.push);
   }
   hurt(q, p, d, head, fx, fz, w, push = 0) {
-    if (q.hp <= 0 || q.prot > 0 && q !== p) return; d = Math.round(d); if (d <= 0) return; const ab = Math.min(q.sh, Math.ceil(d * .75)); q.sh -= ab; q.hp -= d - ab;
+    if (q.hp <= 0 || q.prot > 0 && q !== p) return; if (p && p.bot && !q.bot) d *= (DIFF[this.o.diff] || DIFF[1]).hit; q.hitT = this.t; d = Math.round(d); if (d <= 0) return; const ab = Math.min(q.sh, Math.ceil(d * .75)); q.sh -= ab; q.hp -= d - ab;
     if (push && q !== p) { const l = Math.hypot(q.s.x - fx, q.s.z - fz) || 1; q.s.vx += (q.s.x - fx) / l * push; q.s.vz += (q.s.z - fz) / l * push; }
     if (p && p !== q) q.dmgBy.set(p.id, this.t); if (q.bot && p && p !== q) { q.bot.hurt = p.id; q.bot.hurtT = this.t; }
     const m = { k: 'hurt', id: q.id, by: p ? p.id : 0, d, head: head ? 1 : 0, hp: Math.max(0, q.hp), sh: q.sh, x: fx, z: fz }; for (const o of [q, p]) if (o && !o.bot) { this.send(o.id, m); if (o === p && q === p) break; }
@@ -164,8 +165,8 @@ class Room {
   think(p) {
     const b = p.bot, s = p.s, D = DIFF[this.o.diff] || DIFF[1], z = ZONES[this.zi]; b.think -= DT; let keys = 0; const ex = s.x, ey = s.y + EYE, ez = s.z;
     if (b.think <= 0) { // choose target and destination a few times a second
-      b.think = .14 + Math.random() * .08; let best = null, bd = 1e9;
-      for (const q of this.pl.values()) if (q.hp > 0 && this.foe(p, q) && q.prot <= 0) { const dx = q.s.x - ex, dz = q.s.z - ez, d = Math.hypot(dx, dz), ang = Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)); const know = q.id === b.tgt || b.hurt === q.id && this.t - b.hurtT < 1.5; if (d > 60 || (!know && ang > 1.15 && d > 5)) continue; if (!SIM.los(ex, ey, ez, q.s.x, q.s.y + 1.45, q.s.z) && !SIM.los(ex, ey, ez, q.s.x, q.s.y + .7, q.s.z)) continue; const v = d + (q.inz ? -8 : 0) + (q.id === b.tgt ? -6 : 0) + q.hp * .05; if (v < bd) { bd = v; best = q; } }
+      b.think = .14 + Math.random() * .08; let best = null, bd = 150; const crowd = q => { let n = 0; for (const o of this.pl.values()) if (o.bot && o !== p && o.hp > 0 && o.bot.tgt === q.id) n++; return n; };
+      for (const q of this.pl.values()) if (q.hp > 0 && this.foe(p, q) && q.prot <= 0) { const dx = q.s.x - ex, dz = q.s.z - ez, d = Math.hypot(dx, dz), ang = Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)); const know = q.id === b.tgt || b.hurt === q.id && this.t - b.hurtT < 1.5; if (d > 60 || (!know && ang > 1.15 && d > 5)) continue; if (!SIM.los(ex, ey, ez, q.s.x, q.s.y + 1.45, q.s.z) && !SIM.los(ex, ey, ez, q.s.x, q.s.y + .7, q.s.z)) continue; const v = d + (q.inz ? -8 : 0) + (q.id === b.tgt ? -6 : 0) + q.hp * .05 + (q.bot || q.id === b.tgt || crowd(q) < D.gang ? 0 : 200); if (v < bd) { bd = v; best = q; } }
       if (best) { if (b.tgt !== best.id) { b.tgt = best.id; b.see = 0; b.ex = (Math.random() - .5) * 6 * D.err; b.ey = (Math.random() - .5) * 4 * D.err; } b.last = { x: best.s.x, y: best.s.y, z: best.s.z, t: this.t }; }
       else if (b.tgt && this.t - (b.last?.t || 0) > .6) b.tgt = null;
       if (!b.path || b.pi >= b.path.length || this.t > b.re) {

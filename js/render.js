@@ -57,6 +57,7 @@ const rvs = `attribute vec3 aCol; attribute float aGlow; attribute float aPart; 
 const rfs = `varying vec3 vW,vN,vC,vO; varying float vG; uniform samplerCube uEnv; uniform float uEnvOn,uHurt,uGhost,uFogOn; uniform vec3 uA[6],uTint; uniform mat3 uRot; void main(){ vec3 n=normalize(vN),v=normalize(uFogOn>.5?uCam-vW:-vW); vec3 q=n*n; vec3 L=(n.x>0.?uA[0]:uA[1])*q.x+(n.y>0.?uA[2]:uA[3])*q.y+(n.z>0.?uA[4]:uA[5])*q.z; L=max(L,vec3(.10,.10,.13)); float fr=pow(1.-max(0.,dot(n,v)),3.);
  vec3 c; if(vG<.5){ vec3 al=vC; c=al*(L*.62+(uFogOn>.5?dyn(vW,n):vec3(0.))); if(uEnvOn>.5) c+=textureLod(uEnv,uRot*reflect(-v,n),2.6).rgb*(.05+.55*fr)*(.35+dot(L,vec3(.4))); c+=uTint*(fr*.30+.012); } else if(vG<1.5) c=uTint*1.0*(.25+dot(L,vec3(.33))); else c=mix(uTint,vec3(1.),.25)*(vG-1.)*vC;
  c+=vec3(1.6,.5,.4)*uHurt*(.3+fr); if(uGhost>.01){ float s=step(.5,fract(vW.y*14.-uTime*3.)); c=mix(c,uTint*(.5+fr*2.)*(.6+.4*s),uGhost); } if(uFogOn>.5) c=fogIt(c,vW); gl_FragColor=vec4(c,1.); }`;
+const ovs = `attribute float aPart; uniform mat4 uP[12]; varying vec3 vW; void main(){ mat4 P=uP[int(aPart+.5)]; vec4 w=modelMatrix*(P*vec4(position,1.)); vec3 n=normalize(mat3(modelMatrix)*(mat3(P)*normal)); float d=length(vec3(w.x,w.y*uFlip,w.z)-uCam); w.xyz+=n*clamp(.004+d*.0019,.008,.07); vW=vec3(w.x,w.y*uFlip,w.z); gl_Position=projectionMatrix*viewMatrix*w; }`, ofs = `varying vec3 vW; uniform vec3 uOC; void main(){ gl_FragColor=vec4(uOC,1.); }`;
 GFX.robotMat = () => new THREE.ShaderMaterial({ uniforms: Object.assign(robotU(), U), vertexShader: COMMON + rvs, fragmentShader: COMMON + rfs });
 
 // ---------- neon signs and light strips
@@ -128,8 +129,10 @@ const ROBOT = (() => {
 const gunGeo = GFX.guns.map(b => { b.a.fill(11); return b.geo(); });
 const mm = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V3(1, 1, 1));
 class Robot {
-  constructor(scene, col) { this.g = new THREE.Group(); this.m = GFX.robotMat(); this.m.uniforms.uTint.value.set(...COLORS[col % 8]); this.b = new THREE.Mesh(ROBOT, this.m); this.gun = new THREE.Mesh(gunGeo[0], this.m); this.b.frustumCulled = this.gun.frustumCulled = false; this.g.add(this.b, this.gun); scene.add(this.g); this.ph = 0; this.air = 0; this.lean = 0; this.leanS = 0; this.hurt = 0; this.w = 0; this.fire = 0; this.lyaw = null; }
-  dispose() { this.g.parent?.remove(this.g); this.m.dispose(); }
+  constructor(scene, col) { this.g = new THREE.Group(); this.m = GFX.robotMat(); this.m.uniforms.uTint.value.set(...COLORS[col % 8]); this.b = new THREE.Mesh(ROBOT, this.m); this.gun = new THREE.Mesh(gunGeo[0], this.m); this.b.frustumCulled = this.gun.frustumCulled = false; this.o = new THREE.ShaderMaterial({ uniforms: Object.assign({}, this.m.uniforms, { uOC: { value: V3(0, 0, 0) } }), vertexShader: COMMON + ovs, fragmentShader: COMMON + ofs, side: THREE.BackSide }); this.line = new THREE.Mesh(ROBOT, this.o); this.line.frustumCulled = false; this.line.visible = false; this.g.add(this.b, this.gun, this.line); scene.add(this.g); this.ph = 0; this.air = 0; this.lean = 0; this.leanS = 0; this.hurt = 0; this.w = 0; this.fire = 0; this.lyaw = null; }
+  dispose() { this.g.parent?.remove(this.g); this.m.dispose(); this.o.dispose(); }
+  // a thin glowing edge so players stand out from the dark city
+  edge(c) { this.line.visible = !!c; if (c) this.o.uniforms.uOC.value.set(...c); }
   // vx,vz world velocity
   pose(x, y, z, yaw, pitch, vx, vz, ground, w, dt, reload) {
     const sp = Math.hypot(vx, vz), f = -Math.sin(yaw) * vx - Math.cos(yaw) * vz, s = Math.cos(yaw) * vx - Math.sin(yaw) * vz, run = Math.min(1, sp / 6); this.ph += dt * sp * 1.55 * (f < -.5 ? -1 : 1); this.air += ((ground ? 0 : 1) - this.air) * Math.min(1, dt * 12); this.lean += (f * .028 - this.lean) * Math.min(1, dt * 10); this.leanS += (s * .02 - this.leanS) * Math.min(1, dt * 10); this.hurt = Math.max(0, this.hurt - dt * 5); this.fire = Math.max(0, this.fire - dt * 9);

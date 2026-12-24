@@ -11,5 +11,5 @@ let from = null, t = -3.2, i = 0, shown = 0; const TIPS = [
   [() => 'Green rings throw you up to the roofs', s => s.P.pad > 0]
 ];
 const done = () => { OPT.tips = i; saveOpt(); };
-GAME.tips = dt => { const s = GAME.s; if ((OPT.tips || 0) >= TIPS.length || GAME.paused || s.state !== 'play') { e.hidden = true; return; } i = OPT.tips || 0; if (!s.alive) { from = null; e.hidden = true; return; } from ??= { x: s.P.x, z: s.P.z }; t += dt; if (t < 0) { e.hidden = true; return; } const x = TIPS[i]; e.hidden = false; const w = x[0](); if (e.textContent !== w) e.textContent = w; shown += dt; if (shown > .8 && x[1](s) || shown > 22) { i++; shown = 0; t = -3; done(); } };
+GAME.tips = dt => { const s = GAME.s; if ((OPT.tips || 0) >= TIPS.length || GAME.paused || s.state !== 'play') { e.hidden = true; return; } i = OPT.tips || 0; if (!s.alive) { from = null; e.hidden = true; return; } from ??= { x: s.P.x, z: s.P.z }; t += dt; if (t < 0 || performance.now() - (s.sayT || 0) < 2900) { e.hidden = true; return; } const x = TIPS[i]; e.hidden = false; const w = x[0](); if (e.textContent !== w) e.textContent = w; shown += dt; if (shown > .8 && x[1](s) || shown > 22) { i++; shown = 0; t = -3; done(); } };
 }

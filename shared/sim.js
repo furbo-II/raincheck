@@ -59,9 +59,9 @@ function move(p, c) {
       if (q) { const up = q.y1 - p.y; if ((wasG || p.g) && up <= STEP && !blocked(p.x, q.y1, p.z)) p.y = q.y1; else { p[ax] = p[v] > 0 ? q[ax + '0'] - HW : q[ax + '1'] + HW; if (Math.abs(p[ax] - o) > Math.abs(p[v] * h) + .02) p[ax] = o; p[v] = 0; } }
       else if (rampBlocks(p.x, p.y, p.z)) { p[ax] = o; p[v] = 0; }
     }
-    p.y += p.vy * h; const q = hitBox(p.x, p.y, p.z);
+    const y0 = p.y; p.y += p.vy * h; const q = hitBox(p.x, p.y, p.z);
     if (q) { if (p.vy <= 0) { p.y = q.y1; p.g = 1; } else p.y = q.y0 - HT; p.vy = 0; }
-    const r = onRamp(p.x, p.z); if (r && p.vy <= 0) { const t = rampH(r, p.x, p.z); if (p.y <= t + (wasG ? .3 : 0) && p.y > t - .7 && !hitBox(p.x, t, p.z)) { p.y = t; p.g = 1; p.vy = 0; } }
+    const r = onRamp(p.x, p.z); if (r && p.vy <= 0) { const t = rampH(r, p.x, p.z); if (p.y <= t + (wasG ? .3 : 0) && p.y > t - .7) { p.y = hitBox(p.x, t, p.z) ? Math.max(y0, p.y) : t; p.g = 1; p.vy = 0; } } // no headroom at the edge of a ramp: stay put instead of sinking into it
   }
   if (wasG && !p.g && p.vy <= 0 && p.vy > -2) { for (let d = .1; d <= STEP; d += .1) if (hitBox(p.x, p.y - d, p.z)) { const q = hitBox(p.x, p.y - d, p.z); p.y = q.y1; p.g = 1; p.vy = 0; break; } }
   if (p.g) { p.jumps = 0; if (!wasG && fall < -5) ev |= EV.LAND; } else if (wasG && p.jumps === 0) p.jumps = 1;

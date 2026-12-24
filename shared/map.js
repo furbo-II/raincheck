@@ -64,7 +64,7 @@ box(17.4, 3.4, -20, 20.6, 24, -11, M.facadeB, [.34, .26, .34]);
 // balcony and stairs beside the tower
 slab(9.6, -14.2, 14, -8, UP - .4, UP, M.concrete, CON);
 box(9.6, 0, -14.2, 10.2, UP - .4, -13.6, M.trim, DK); box(13.4, 0, -8.6, 14, UP - .4, -8, M.trim, DK);
-ramp(10.6, -22.4, 13.4, -14.2, 0, UP, 'z+'); rail('x', -14.05, 9.6, 14, [[10.6, 13.4]]); 
+ramp(10.6, -22.4, 14, -14.2, 0, UP, 'z+'); rail('x', -14.05, 9.6, 14, [[10.6, 14]]); 
 
 // ---- bridges, one level up
 slab(-14, -14.2, 9.6, -11, UP - .4, UP, M.panel, [.30, .32, .38]);
