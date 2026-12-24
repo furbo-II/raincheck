@@ -59,7 +59,7 @@ void main(){ int m=int(vM.x+.5); vec3 n=normalize(vN); vec3 v=uCam-vW; if(uFlip<
  vec3 dl=dyn(vW,nn); c=alb*(L*.62+dl)+spec+emi;
  vec3 hv; if(uFlip>0.) for(int i=0;i<${NDL};i++){ if(i>=uNL) break; vec3 d=uDL[i].xyz-vW; float q=dot(d,d); if(q<uDL[i].w*uDL[i].w){ hv=normalize(normalize(d)+v); c+=uDC[i]*pow(max(0.,dot(nn,hv)),60.)*(gnd?.9:.35)*(1.-rough)/(1.+q*.2); } }
  // capture zone outline, projected on whatever stands in it
- if(uZone.z>0.&&n.y>.5&&vW.y>uZoneY.x&&vW.y<uZoneY.y){ vec2 q=abs(vW.xz-uZone.xy)-uZone.zw; float d=max(q.x,q.y); float e=smoothstep(.16,.03,abs(d+.1))+step(d,0.)*(.05+.10*smoothstep(.90,1.,sin((vW.x+vW.z)*2.2-uTime*2.5))); c+=uZoneC*e; }
+ if(uZone.z>0.&&n.y>.5&&vW.y>uZoneY.x&&vW.y<uZoneY.y){ vec2 q=abs(vW.xz-uZone.xy)-uZone.zw; float d=max(q.x,q.y); float e=smoothstep(.16,.03,abs(d+.1))+step(d,0.)*(.03+.08*smoothstep(.90,1.,sin((vW.x+vW.z)*2.2-uTime*2.5))); c+=uZoneC*e; }
  gl_FragColor=vec4(fogIt(c,vW),1.); }`, { glslVersion: null });
 
 // ---------- lit solids (cars, robots, guns). ambient cube from the baked probes
@@ -74,7 +74,7 @@ mk('glow', `attribute vec3 aCol; attribute float aPart; varying vec3 vC,vW; void
 mk('shaft', `attribute vec3 aCol; attribute float aK,aId; varying vec3 vC,vW,vN; varying float vK; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vC=aCol*(1.-brk(aId)); vN=normal; vK=aK; gl_Position=projectionMatrix*viewMatrix*w; }`, `varying vec3 vC,vW,vN; varying float vK; void main(){ vec3 v=normalize(uCam-vW); float f=abs(dot(normalize(vN),v)); float near=smoothstep(.5,4.,length(uCam-vW)); gl_FragColor=vec4(vC*pow(f,1.6)*vK*vK*near*(.8+.2*vn(vW.xz*2.+uTime*.3)),1.); }`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 mk('holo', `attribute vec3 aCol; varying vec3 vW,vN; void main(){ vec3 p=position; float g=step(.985,h21(vec2(floor(uTime*9.),floor(p.y*6.)))); p.x+=g*.12; vec4 w=modelMatrix*vec4(p,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`, `varying vec3 vW,vN; void main(){ vec3 v=normalize(uCam-vW); float f=pow(1.-abs(dot(normalize(vN),v)),1.5); float s=.55+.45*step(.45,fract(vW.y*16.-uTime*1.2)); vec3 c=mix(vec3(.05,.75,1.),vec3(1.,.2,.7),smoothstep(3.,6.2,vW.y+sin(uTime*.7)*.6)); gl_FragColor=vec4(c*(.10+f*1.0)*s,1.); }`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 mk('sky', `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*vec3(position.x,position.y*uFlip,position.z),1.); gl_Position=p.xyww; }`, `varying vec3 vD; void main(){ gl_FragColor=vec4(skyCol(normalize(vD)),1.); }`, { side: THREE.DoubleSide, depthWrite: false });
-mk('zone', `attribute vec2 aU; varying vec2 vU; varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vU=aU; gl_Position=projectionMatrix*viewMatrix*w; }`, `varying vec2 vU; varying vec3 vW; uniform vec3 uZoneC; void main(){ float h=vU.y; float a=pow(1.-h,2.4)*.36+smoothstep(.03,.0,h)*.8; a*=.75+.25*sin(vU.x*3.+uTime*2.); a+=smoothstep(.93,1.,sin(vU.x*6.283*.5))*pow(1.-h,1.5)*.25; a*=smoothstep(.4,2.6,length(uCam-vW)); gl_FragColor=vec4(uZoneC*a,1.); }`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+mk('zone', `attribute vec2 aU; varying vec2 vU; varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vU=aU; gl_Position=projectionMatrix*viewMatrix*w; }`, `varying vec2 vU; varying vec3 vW; uniform vec3 uZoneC; void main(){ float h=vU.y; float a=pow(1.-h,3.2)*.20+smoothstep(.03,.0,h)*.8; a*=.75+.25*sin(vU.x*3.+uTime*2.); a+=smoothstep(.93,1.,sin(vU.x*6.283*.5))*pow(1.-h,1.5)*.25; a*=smoothstep(.4,2.6,length(uCam-vW)); gl_FragColor=vec4(uZoneC*a,1.); }`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 
 // ---------- marks left by shots: a dark scorch whose middle glows and cools
 mk('mark', `attribute vec2 aU; attribute vec4 aC; varying vec2 vU; varying vec4 vC; varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vU=aU; vC=aC; gl_Position=projectionMatrix*viewMatrix*w; gl_Position.z-=.0006*gl_Position.w; }`, `varying vec2 vU; varying vec4 vC; varying vec3 vW; void main(){ float age=uTime-vC.w,r=length(vU); r+=(vn(vU*3.+vC.w*7.)-.5)*.5; float a=smoothstep(.95,.25,r)*.82*smoothstep(24.,16.,age); if(age<0.||age>24.) a=0.; vec3 c=vC.rgb*exp(-age*3.6)*pow(smoothstep(.5,.0,r),2.)*(.4+vn(vU*9.)*1.2)*2.*step(0.,age); gl_FragColor=vec4(vec3(.012,.012,.016)*a+c,a); }`, { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -129,18 +129,18 @@ class Sprites {
  if(vK>19.5){ vec3 dir=iD.xyz; dir.y*=uFlip; vec3 a=p+dir*(position.y*.5+.5); vec3 e=(uFlip<0.?vec3(uCam.x,uCam.y,uCam.z):uCam)-a; vec3 sd=normalize(cross(dir,e)); m=viewMatrix*vec4(a+sd*position.x*iP.w,1.); }
  else { m=viewMatrix*vec4(p,1.); float a=iD.x; vec2 q=position.xy; q=vec2(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a)); m.xy+=q*iP.w; m.z+=iD.y; }
  vF=exp(-length(m.xyz)*.010); gl_Position=projectionMatrix*m; }`,
-      fragmentShader: `varying vec2 vU; varying vec4 vC; varying float vK,vF,vS; uniform sampler2D uSheet; uniform float uTime; void main(){ float r=length(vU),a,al=1.; vec3 c=vC.rgb;
+      fragmentShader: `varying vec2 vU; varying vec4 vC; varying float vK,vF,vS; uniform sampler2D uSheet; uniform float uTime; float cl(vec2 u){ return min(1.,texture2D(uSheet,u).g*4.4); } void main(){ float r=length(vU),a,al=1.; vec3 c=vC.rgb;
  if(vK>19.5){ float s=1.-abs(vU.x); a=s*s*.5+smoothstep(.75,1.,s)*1.4; a*=vK>20.5?smoothstep(-1.,.6,vU.y)*smoothstep(1.,.92,vU.y):1.; }
  else { if(r>1.) discard;
   if(vK<.5){ a=1.-r; a=a*a*a+.3*smoothstep(.22,.0,r); }
   else if(vK<1.5){ // smoke: a cloud that wears away as it thins out, lighter on top
-   float q=texture2D(uSheet,vU*.17+vS).g*.62+texture2D(uSheet,vU*.41+vS*1.7).g*.38; a=smoothstep(1.,.25,r+(.42-q)*.9); a*=smoothstep(.0,.35,q-(.30-vC.a*.6))*.95; c*=.65+.55*vU.y*.5+q*.9; }
+   float q=cl(vU*.17+vS)*.62+cl(vU*.41+vS*1.7)*.38; a=smoothstep(1.,.25,r+(.42-q)*.9); a*=smoothstep(.0,.35,q-(.30-vC.a*.6))*.95; c*=.65+.55*vU.y*.5+q*.9; }
   else if(vK<2.5) a=smoothstep(.12,.02,abs(r-.86));
   else if(vK<3.5){ vec2 q=abs(vU); a=max(0.,1.-r)*(.02/(q.x*q.y+.02)); a*=a; a+=smoothstep(.25,.0,r); }
   else if(vK<4.5) a=pow(1.-r,1.4);
-  else if(vK<5.5){ // fire: white in the middle, colour outside, dark tips
-   float q=texture2D(uSheet,vU*.19+vS-vec2(0.,uTime*.12)).g*.6+texture2D(uSheet,vU*.47+vS*1.3).g*.4; float f=1.-r+(q-.42)*1.5; f*=smoothstep(1.,.8,r); a=smoothstep(.08,.55,f); float hot=smoothstep(.45,1.1,f); c=mix(c,vec3(max(c.r,max(c.g,c.b)))*vec3(1.2,1.1,.95),hot)*(.35+1.8*hot); }
-  else if(vK<6.5) { a=smoothstep(.70,.93,r)*smoothstep(1.,.95,r); a+=.10*smoothstep(.2,.9,r)*smoothstep(1.,.9,r); } // pressure wave
+  else if(vK<5.5){ // fire: white in the middle, colour outside, dark tips; vC.a is what is left of its life
+   float q=cl(vU*.085+vS-vec2(0.,uTime*.05))*.68+cl(vU*.21+vS*1.3)*.32; float T=min(1.,vC.a),f=1.-r*.85+(q-.42)*1.7-(1.-T)*1.3; f*=smoothstep(1.,.8,r); a=smoothstep(.06,.55,f); float hot=smoothstep(.62,1.35,f)*T*T,m=max(c.r,max(c.g,c.b)); c=mix(c*c/m*.16,c,smoothstep(.12,.85,f)); c=mix(c,m*vec3(1.2,1.1,.95),hot)*(.5+1.3*hot)*(.35+.65*T); gl_FragColor=vec4(c*a*vF,a*.92*vF); return; }
+  else if(vK<6.5) { a=smoothstep(.80,.95,r)*smoothstep(1.,.95,r); a*=smoothstep(.36,.62,cl(vU*.23+vS))*(.55+.45*vU.y); a+=.02*r*smoothstep(1.,.9,r); } // pressure wave
   else { // muzzle flash: a few uneven tongues around a white core
    float t=atan(vU.y,vU.x),n=3.+floor(fract(vS*7.)*3.); float p=pow(abs(cos(t*n*.5+vS*20.)),7.)*(.55+.45*sin(t*2.+vS*40.)); a=smoothstep(1.,.0,r/(.24+.76*p)); a=a*a*1.5+smoothstep(.34,.0,r)*1.6; c=mix(c,vec3(max(c.r,max(c.g,c.b))),smoothstep(.9,1.8,a)); } }
  a*=vF; gl_FragColor=vec4(c*a,min(1.,a*vC.a)); }` });

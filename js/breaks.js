@@ -69,10 +69,11 @@ WRECK.chips = (x, y, z, nx, ny, nz, big) => debris(x + nx * .04, y + ny * .04, z
 
 // ---------- fire
 const fireball = WRECK.fireball = (x, y, z, big) => {
-  const F = GAME.fx, S = GAME.s, k = big ? 1.45 : 1; SND.play('blast', [x, y, z], big ? 1.7 : 1.3); F.flash(x, y + 1, z, 17 * k, ORANGE, 13 * k, .6); F.ring(x, y + .4, z, [1, .55, .2]);
+  const F = GAME.fx, S = GAME.s, k = big ? 1.45 : 1; SND.play('blast', [x, y, z], big ? 1.7 : 1.3); F.flash(x, y + 1, z, 17 * k, ORANGE, 13 * k, .6);
   S.parts.push({ x, y: y + .5, z, vx: 0, vy: 0, vz: 0, l: .15, L: .15, s: 3.6 * k, c: [1, .8, .5], g: 0, k: 0, i: 3 }); const h = SIM.ray(x, y + .4, z, 0, -1, 0, 3); if (h) GFX.decal(x, y + .4 - h.t, z, h.nx, h.ny, h.nz, 2.3 * k, [1.4, .45, .06]);
-  for (let i = 0; i < 13 * k; i++) { const a = rnd(0, 6.283), q = rnd(1, 5) * k; S.parts.push({ x: x + Math.cos(a) * .3, y: y + rnd(0, .8), z: z + Math.sin(a) * .3, vx: Math.cos(a) * q, vy: rnd(.6, 5) * k, vz: Math.sin(a) * q, l: rnd(.35, .75), L: .7, s: rnd(.5, 1) * k, gr: 2.2, c: Math.random() < .35 ? [1, .62, .20] : FIRE, g: -2, k: 5, i: 2.2, solid: .45, r: rnd(0, 6) }); } S.parts.push({ x, y: y + .4, z, vx: 0, vy: 0, vz: 0, l: .22, L: .22, s: .5, gr: 18 * k, c: [1, .6, .3], g: 0, k: 6, i: .55 });
-  for (let i = 0; i < 12 * k; i++) F.smoke(x + rnd(-1, 1) * k, y + rnd(.3, 2) * k, z + rnd(-1, 1) * k, rnd(.7, 1.4) * k, [.035, .03, .032], rnd(1.3, 2.4)); F.sparks(x, y + .5, z, 0, .7, 0, [1, .6, .2], big ? 60 : 36, 12); F.burst(x, y + .5, z, [1, .5, .12], 24, 10, 11, .06, 1);
+  for (let i = 0; i < 14 * k; i++) { const a = rnd(0, 6.283), q = rnd(.2, 1.3) * k; F.smoke(x + Math.cos(a) * q, y + rnd(.2, 1.8) * k, z + Math.sin(a) * q, rnd(.6, 1.15) * k, [.022, .018, .021], rnd(1.1, 2.2)); }
+  for (let i = 0; i < 15 * k; i++) { const a = i * 2.4 + rnd(-.4, .4), q = rnd(.6, 3.2) * k, L = rnd(.4, .85); S.parts.push({ x: x + Math.cos(a) * .35 * k, y: y + rnd(.1, .9) * k, z: z + Math.sin(a) * .35 * k, vx: Math.cos(a) * q, vy: rnd(.5, 3.2) * k, vz: Math.sin(a) * q, l: L, L, s: rnd(.55, 1) * k, gr: 1.1 * k, c: i % 3 ? FIRE : [1, .55, .16], g: -1, k: 5, i: 1.7, r: rnd(0, 6) }); }
+  S.parts.push({ x, y: y + .4, z, vx: 0, vy: 0, vz: 0, l: .2, L: .2, s: .5, gr: 20 * k, c: [1, .6, .3], g: 0, k: 6, i: .5 }); F.sparks(x, y + .5, z, 0, .7, 0, [1, .6, .2], big ? 60 : 36, 12); F.burst(x, y + .5, z, [1, .5, .12], 24, 10, 11, .06, 1);
   const c = GFX.cam.position, d = Math.hypot(x - c.x, y - c.y, z - c.z); S.shake = Math.max(S.shake, clamp(1 - d / (22 * k), 0, 1) * 1.5); GAME.rumble?.(clamp(1 - d / 20, 0, 1), 260); SND.heat(1 / (1 + d * .08));
 };
 const CHUNK = {
