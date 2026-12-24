@@ -20,6 +20,7 @@ const HEAL = [5, 14]; // seconds without damage before repair starts, points a s
 const DIFF = [ // reaction s, aim error rad, turn rad/s, burst discipline; hit: share of full damage bots do to people; gang: how many bots may go for the same person
   { react: .55, err: .085, turn: 3.6, fire: .5, dash: .2, hit: .5, gang: 1 }, { react: .32, err: .048, turn: 5.5, fire: .75, dash: .5, hit: .8, gang: 2 }, { react: .18, err: .024, turn: 9, fire: .95, dash: .9, hit: 1, gang: 9 }];
 const unit = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+const SKY = { r: 4.4, dmg: 95, direct: 0, knock: 9 };
 const wrap = a => { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a += 6.283185; return a; };
 
 // look along the way to the zone, not at a wall
@@ -31,8 +32,8 @@ class Room {
   }
   fresh() {
     this.state = 'play'; this.left = this.o.time; this.zi = Math.floor(Math.random() * ZONES.length); this.zn = this.pickZone(); this.zt = ZTIME; this.zs = 0; this.zo = 0;
-    this.picks = MAP.pickups.map((p, i) => ({ ...p, i, at: p.t === 'over' ? 20 : 0 })); this.proj = []; this.brk = MAP.brk.map(b => { BREAKS.set(b.id, 0); return { hp: b.K.hp, t: 0, by: 0 }; });
-    for (const p of this.pl.values()) { p.score = p.kills = p.deaths = p.cap = p.streak = 0; }
+    this.picks = MAP.pickups.map((p, i) => ({ ...p, i, at: p.t === 'over' ? 20 : 0 })); this.proj = []; this.sky = []; this.brk = MAP.brk.map(b => { BREAKS.set(b.id, 0); return { hp: b.K.hp, t: 0, by: 0 }; });
+    for (const p of this.pl.values()) { p.score = p.kills = p.deaths = p.cap = p.streak = p.strike = 0; }
   }
   pickZone() { let n; do n = Math.floor(Math.random() * ZONES.length); while (n === this.zi || n === this.zp); return n; }
   all(m, not) { for (const p of this.pl.values()) if (!p.bot && p.id !== not) this.send(p.id, m); }
@@ -78,7 +79,7 @@ class Room {
       if (Math.hypot(p.s.x - p.sx, p.s.z - p.sz) > 4.5) { p.sx = p.s.x; p.sz = p.s.z; p.still = 0; p.seen = 0; } else if (!inZone(ZONES[this.zi], p.s)) { p.still += DT; if (p.still > 8) { if (!p.seen && !p.bot) this.send(p.id, { k: 'seen' }); p.seen = 1; } } else p.still = 0;
       p.hist.push({ t: this.t, x: p.s.x, y: p.s.y, z: p.s.z }); if (p.hist.length > 40) p.hist.shift();
     }
-    this.stepProj(); this.stepBreaks(); if (this.state === 'play') this.rules();
+    this.stepProj(); this.stepSky(); this.stepBreaks(); if (this.state === 'play') this.rules();
     if (this.tick % 2 === 0) this.snap();
     if (this.tick % 30 === 0) this.all({ k: 'sc', ps: this.roster(), left: +this.left.toFixed(1) });
   }
@@ -113,7 +114,7 @@ class Room {
     const h = p.hist; if (!h.length || t >= h[h.length - 1].t) return p.s; if (t <= h[0].t) return h[0];
     for (let i = h.length - 1; i > 0; i--) if (h[i - 1].t <= t) { const a = h[i - 1], b = h[i], u = (t - a.t) / (b.t - a.t || 1); return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u }; } return p.s;
   }
-  toss(p) { const s = p.s, j = { id: this.pid++, by: p.id, ...SIM.throwNade(s.x, s.y + EYE, s.z, s.yaw, s.pitch, s.vx, s.vz), life: SIM.NADE.fuse, over: p.over > 0, n: 1 }; p.prot = 0; this.proj.push(j); this.all({ k: 'proj', j, by: p.id }); }
+  toss(p) { const s = p.s, j = { id: this.pid++, by: p.id, ...SIM.throwNade(s.x, s.y + EYE, s.z, s.yaw, s.pitch, s.vx, s.vz), life: SIM.NADE.fuse, over: p.over > 0, n: p.strike ? 2 : 1 }; p.prot = 0; if (p.strike) { p.strike = 0; if (!p.bot) this.send(p.id, { k: 'strike', v: 0 }); } this.proj.push(j); this.all({ k: 'proj', j, by: p.id }); }
   // try a few throwing angles and return the one that ends closest to a target, or null if none gets near
   lob(s, x, y, z, t, yaw) { let best = 3.2, a = null; for (let p = -.5; p < .95; p += .12) { const j = SIM.throwNade(x, y, z, yaw, p, s.vx, s.vz); for (let k = 0; k < SIM.NADE.fuse * 30; k++) SIM.flyNade(j, 1 / 30); const d = Math.hypot(j.x - t.x - t.vx * .5, j.y - t.y - .5, j.z - t.z - t.vz * .5); if (d < best) { best = d; a = p; } } return a; }
   flyNade(j) { const v = Math.hypot(j.vx, j.vy, j.vz) || 1; for (const b of BREAKS.along(j.x, j.y, j.z, j.vx / v, j.vy / v, j.vz / v, v * DT)) if (b.k === 'glass') this.crack(b, 99, j.by); SIM.flyNade(j, DT); return (j.life -= DT) <= 0; }
@@ -140,12 +141,16 @@ class Room {
     const m = { k: 'hurt', id: q.id, by: p ? p.id : 0, d, head: head ? 1 : 0, hp: Math.max(0, q.hp), sh: q.sh, x: fx, z: fz }; for (const o of [q, p]) if (o && !o.bot) { this.send(o.id, m); if (o === p && q === p) break; }
     if (q.hp <= 0) this.kill(q, p, w, head);
   }
+  // the reward for three kills in one life: the next grenade marks a place, and a second later the sky opens fire on it.
+  // Bolts come from straight above and stop at the first roof, so going indoors helps
+  aim(j) { this.all({ k: 'sky', x: j.x, y: j.y, z: j.z, by: j.by }); for (let n = 0; n < 8; n++) { const a = n * 2.4 + Math.random(), r = n ? 1.2 + Math.random() * 4.2 : 0; this.sky.push({ t: 1.15 + n * .15, x: j.x + Math.cos(a) * r, z: j.z + Math.sin(a) * r, by: j.by, over: j.over }); } }
+  stepSky() { for (let i = this.sky.length - 1; i >= 0; i--) { const b = this.sky[i]; if ((b.t -= DT) > 0) continue; this.sky.splice(i, 1); const h = SIM.ray(b.x, 26, b.z, 0, -1, 0, 45); if (!h) continue; const y = 26 - h.t; this.all({ k: 'bolt', x: b.x, y, z: b.z }); if (h.b && h.b.brk) this.crack(h.b.brk, 200, b.by); this.blast(b.x, y + .3, b.z, SKY, b.by, null, b.over, 9, .5); } }
   // over the edge: whoever hit them last gets the point
   fall(q) { let by = null, t = this.t - 5; for (const [id, at] of q.dmgBy) if (at > t && this.pl.has(id)) { t = at; by = this.pl.get(id); } this.kill(q, by, 6, 0); }
   kill(q, p, w, head) {
     q.hp = 0; q.dead = 1; q.deaths++; q.resp = 2.6; q.over = 0; const end = q.streak; q.streak = 0; let pts = 0; const tags = [];
     if (p && p !== q) {
-      p.kills++; p.streak++; pts = 5; if (q.inz) { pts += 3; tags.push('Zone clear'); } if (w === 6) tags.push('Over the edge'); if (p.over > 0) tags.push('Overdrive'); if (head) { pts++; tags.push('Headshot'); } if (this.t - p.lastK < 4) { p.multi++; pts += 2; tags.push(['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Unstoppable'][Math.min(5, p.multi)]); } else p.multi = 1; p.lastK = this.t; if (end >= 4) { pts += 3; tags.push('Streak ended'); } if (p.streak === 5) tags.push('Five in a row');
+      p.kills++; p.streak++; pts = 5; if (q.inz) { pts += 3; tags.push('Zone clear'); } if (w === 6) tags.push('Over the edge'); if (p.over > 0) tags.push('Overdrive'); if (head) { pts++; tags.push('Headshot'); } if (this.t - p.lastK < 4) { p.multi++; pts += 2; tags.push(['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Unstoppable'][Math.min(5, p.multi)]); } else p.multi = 1; p.lastK = this.t; if (end >= 4) { pts += 3; tags.push('Streak ended'); } if (p.streak === 5) tags.push('Five in a row'); if (p.streak % 3 === 0 && !p.strike) { p.strike = 1; if (!p.bot) this.send(p.id, { k: 'strike', v: 1 }); }
       p.score += pts; if (p.hp > 0) p.hp = Math.min(100, p.hp + 20);
       for (const [id, t] of q.dmgBy) { const a = this.pl.get(id); if (a && a !== p && this.t - t < 5) { a.score += 2; if (!a.bot) this.send(a.id, { k: 'assist', id: q.id }); } }
     } else q.score = Math.max(0, q.score - 2);
@@ -153,7 +158,7 @@ class Room {
   }
   stepProj() {
     for (let i = this.proj.length - 1; i >= 0; i--) {
-      const j = this.proj[i]; if (j.n) { if (this.flyNade(j)) { this.proj.splice(i, 1); this.all({ k: 'boom', id: j.id, x: j.x, y: j.y, z: j.z, n: 1 }); this.blast(j.x, j.y + .25, j.z, { ...SIM.NADE, direct: 0 }, j.by, null, j.over, 7, .6); } continue; }
+      const j = this.proj[i]; if (j.n) { if (this.flyNade(j)) { this.proj.splice(i, 1); this.all({ k: 'boom', id: j.id, x: j.x, y: j.y, z: j.z, n: j.n }); if (j.n === 2) { this.aim(j); continue; } this.blast(j.x, j.y + .25, j.z, { ...SIM.NADE, direct: 0 }, j.by, null, j.over, 7, .6); } continue; }
       const own = this.pl.get(j.by), P = WEAPONS[3].proj; j.vy -= P.g * DT; const v = Math.hypot(j.vx, j.vy, j.vz), d = [j.vx / v, j.vy / v, j.vz / v], len = v * DT; let t = len + 1, who = null;
       const h = SIM.ray(j.x, j.y, j.z, ...d, len + .1); if (h) t = h.t;
       for (const q of this.pl.values()) if (q.hp > 0 && (q.id !== j.by || j.life < P.life - .3) && !(own && this.o.teams && q.team === own.team)) { const r = SIM.rayPlayer(j.x, j.y, j.z, ...d, len + .3, q.s.x, q.s.y, q.s.z); if (r && r.t < t) { t = r.t; who = q; } }
