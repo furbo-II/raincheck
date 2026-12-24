@@ -177,13 +177,23 @@ class Room {
     const s = this.brk[b.id];
     if (b.k === 'wall') { if (b.st === 2) return; s.hp -= d; if (s.hp > 0) { if (!b.st && s.hp < b.K.hp * .6) BREAKS.set(b.id, 1); return; } BREAKS.set(b.id, 2); s.t = b.K.back; if (b.over) this.crack(b.over, 999, by); return; } // a slab with nothing under it comes down too
     if (b.st) return; s.hp -= d; if (s.hp > 0) return; s.by = by;
+    if (b.k === 'drop') { BREAKS.set(b.id, 1); s.t = b.K.fall; return; }
     if (b.K.blast) { BREAKS.set(b.id, 1); s.t = b.K.fuse * (chain ? .8 + Math.random() * .8 : b.k === 'car' ? 1 : .3); } else { BREAKS.set(b.id, 2); s.t = b.K.back; }
+  }
+  // a container hits the ground: whoever stands under it is gone, whatever stands under it breaks
+  land(b, s) {
+    const L = b.low, by = this.pl.get(s.by); s.t = b.K.back;
+    for (const q of this.pl.values()) if (q.hp > 0 && q.s.x > L.x0 - .3 && q.s.x < L.x1 + .3 && q.s.z > L.z0 - .3 && q.s.z < L.z1 + .3 && q.s.y > L.y0 - 1 && q.s.y < L.y1) { q.prot = 0; q.sh = 0; this.hurt(q, !by || by === q ? q : this.foe(by, q) ? by : q, 999, 0, b.x, b.z, 8); }
+    for (const o of MAP.brk) if (o !== b && o.x0 < L.x1 && o.x1 > L.x0 && o.z0 < L.z1 && o.z1 > L.z0 && o.y0 < L.y1 && o.y1 > L.y0) this.crack(o, 999, s.by, 1);
+    for (const q of this.pl.values()) if (q.hp > 0) { const dx = q.s.x - b.x, dz = q.s.z - b.z, r = Math.hypot(dx, dz) || 1; if (r < 6 && Math.abs(q.s.y - L.y0) < 2) { const k = 7 * (1 - r / 7); q.s.vx += dx / r * k; q.s.vz += dz / r * k; q.s.vy += 2.5; q.s.g = 0; } }
+    BREAKS.set(b.id, 2);
   }
   stepBreaks() {
     for (const b of MAP.brk) {
       const s = this.brk[b.id]; if (!b.st || b.k === 'wall' && b.st === 1 || (s.t -= DT) > 0) continue; if (b.under && b.under.st === 2) { s.t = .4; continue; }
+      if (b.k === 'drop' && b.st === 1) { this.land(b, s); continue; }
       if (b.st === 1) { BREAKS.set(b.id, 2); s.t = b.K.back; this.blast(b.x, b.y0 + .6, b.z, { ...b.K.blast, direct: 0 }, s.by, null, 0, b.k === 'car' ? 5 : 4, .7); continue; }
-      let near = 0; if (b.box) for (const p of this.pl.values()) if (p.hp > 0 && BREAKS.dist(b, p.s.x, p.s.y + .9, p.s.z) < 2.2) near = 1; if (near) { s.t = 1; continue; } // never grow back into somebody
+      let near = 0; if (b.box) for (const p of this.pl.values()) if (p.hp > 0 && BREAKS.dist(b.low || b, p.s.x, p.s.y + .9, p.s.z) < 2.2) near = 1; if (near) { s.t = 1; continue; } // never grow back into somebody
       BREAKS.set(b.id, 0); s.hp = b.K.hp;
     }
   }
@@ -211,8 +221,8 @@ class Room {
       }
     }
     if (b.sense === undefined || (b.sense -= DT) <= 0) { // what is about to blow up near me, and what could I blow up next to my target
-      b.sense = .15; b.run = null; let near = 7.5; for (const o of MAP.brk) if (o.st === 1 && o.K.blast) { const d = Math.hypot(o.x - s.x, o.z - s.z); if (d < near) { near = d; b.run = o; } } for (const j of this.proj) if (j.n && j.life < 1.3) { const d = Math.hypot(j.x - s.x, j.z - s.z); if (d < Math.min(near, 6) && Math.abs(j.y - s.y) < 3) { near = d; b.run = j; } } if (b.run && D.react > .5 && (b.run.id | 0) % 2) b.run = null;
-      b.bomb = null; const e = b.tgt && this.pl.get(b.tgt); if (e && e.hp > 0) for (const o of MAP.brk) if (o.K.blast && !o.st && Math.hypot(o.x - e.s.x, o.z - e.s.z) < 3.4 && Math.abs(o.y0 - e.s.y) < 1.5 && Math.hypot(o.x - s.x, o.z - s.z) > 7 && (o.k === 'barrel' || this.brk[o.id].hp < 90)) { const h = SIM.ray(ex, ey, ez, ...unit(o.x - ex, o.y - ey, o.z - ez), 60, 1); if (h && h.b.brk === o) { b.bomb = o; break; } }
+      b.sense = .15; b.run = null; let near = 7.5; for (const o of MAP.brk) if (o.st === 1 && (o.K.blast || o.low)) { const d = Math.hypot(o.x - s.x, o.z - s.z); if (d < near) { near = d; b.run = o; } } for (const j of this.proj) if (j.n && j.life < 1.3) { const d = Math.hypot(j.x - s.x, j.z - s.z); if (d < Math.min(near, 6) && Math.abs(j.y - s.y) < 3) { near = d; b.run = j; } } if (b.run && D.react > .5 && (b.run.id | 0) % 2) b.run = null;
+      b.bomb = null; const e = b.tgt && this.pl.get(b.tgt); if (e && e.hp > 0) for (const o of MAP.brk) if (!o.st && (o.low ? Math.hypot(o.x - e.s.x, o.z - e.s.z) < 2 && Math.abs(o.floor - e.s.y) < 1 : o.K.blast && Math.hypot(o.x - e.s.x, o.z - e.s.z) < 3.4 && Math.abs(o.y0 - e.s.y) < 1.5) && Math.hypot(o.x - s.x, o.z - s.z) > 7 && (o.k !== 'car' || this.brk[o.id].hp < 90)) { const h = SIM.ray(ex, ey, ez, ...unit(o.x - ex, o.y - ey, o.z - ez), 60, 1); if (h && h.b.brk === o) { b.bomb = o; break; } }
     }
     const q = b.tgt && this.pl.get(b.tgt); let wantYaw = b.yaw, wantP = 0, mx = 0, mz = 0; const tgt = q && q.hp > 0 ? q : null;
     if (b.path && b.pi < b.path.length) {
