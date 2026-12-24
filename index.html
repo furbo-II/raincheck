@@ -7,7 +7,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Saira+Semi+Condensed:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css">
+<script>
+const V = '1798149565';
+document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
+</script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -54,7 +57,30 @@
   </section>
 </main>
 <script src="vendor/three.min.js"></script>
-<script src="shared/map.js"></script><script src="shared/breaks.js"></script><script src="shared/sim.js"></script><script src="shared/nav.js"></script><script src="shared/room.js"></script><script src="shared/faces.js"></script><script src="shared/maps.js"></script>
-<script src="assets/baked.js"></script><script src="js/textures.js"></script><script src="js/render.js"></script><script src="js/breaks.js"></script><script src="js/audio.js"></script><script src="js/net.js"></script><script src="js/game.js"></script><script src="js/touch.js"></script><script src="js/pad.js"></script><script src="js/tips.js"></script><script src="js/ui.js"></script>
+<script>
+// loaded in this order. V changes with every release, so a browser never mixes old and new files
+for (const f of [
+  'shared/map',
+  'shared/breaks',
+  'shared/sim',
+  'shared/nav',
+  'shared/room',
+  'shared/faces',
+  'shared/maps',
+  'assets/baked',
+  'js/textures',
+  'js/render',
+  'js/forge',
+  'js/models',
+  'js/breaks',
+  'js/audio',
+  'js/net',
+  'js/game',
+  'js/touch',
+  'js/pad',
+  'js/tips',
+  'js/ui'
+]) document.write('<script src="' + f + '.js?v=' + V + '"><\/script>');
+</script>
 </body>
 </html>
