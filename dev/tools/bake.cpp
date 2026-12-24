@@ -1,0 +1,45 @@
+// Path-traced light baker. Reads tools/dump.js output on stdin, writes lightmap floats and light probes.
+#include <bits/stdc++.h>
+#include <immintrin.h>
+#include <thread>
+#include <atomic>
+using namespace std; typedef float F;
+struct V{F x,y,z;V(F a=0,F b=0,F c=0):x(a),y(b),z(c){} V operator+(V b)const{return{x+b.x,y+b.y,z+b.z};}V operator-(V b)const{return{x-b.x,y-b.y,z-b.z};}V operator*(F s)const{return{x*s,y*s,z*s};}V operator*(V b)const{return{x*b.x,y*b.y,z*b.z};}};
+F dot(V a,V b){return a.x*b.x+a.y*b.y+a.z*b.z;} V cross(V a,V b){return{a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};} V norm(V a){return a*(1/sqrtf(dot(a,a)));}
+struct Face{V o,u,v,n,c;int mat,far,ax,ay,w,h,tri;}; struct Light{V p,u,v,n,e;F area;}; struct Orb{V p,e;}; struct Box{V a,b;}; struct Ramp{V a,b;int ax,up;};
+vector<Face>fs;vector<Light>ls;vector<Orb>os;vector<Box>bs;vector<Ramp>rs;int AW,AH,NF;
+int N8;vector<F> S[16];vector<int>tri8;
+void build(){N8=(fs.size()+7)/8*8;for(auto&s:S)s.assign(N8,0);tri8.assign(N8,0);for(size_t i=0;i<fs.size();i++){auto&f=fs[i];F uu=dot(f.u,f.u),vv=dot(f.v,f.v);F q[13]={f.n.x,f.n.y,f.n.z,dot(f.n,f.o),f.u.x/uu,f.u.y/uu,f.u.z/uu,dot(f.u,f.o)/uu,f.v.x/vv,f.v.y/vv,f.v.z/vv,dot(f.v,f.o)/vv,(F)f.tri};for(int k=0;k<13;k++)S[k][i]=q[k];}}
+struct H{F t,s,r;int f;};
+template<bool ANY> bool trace(V o,V d,F tmax,H&h){__m256 ox=_mm256_set1_ps(o.x),oy=_mm256_set1_ps(o.y),oz=_mm256_set1_ps(o.z),dx=_mm256_set1_ps(d.x),dy=_mm256_set1_ps(d.y),dz=_mm256_set1_ps(d.z),z=_mm256_setzero_ps(),one=_mm256_set1_ps(1),T=_mm256_set1_ps(tmax),e=_mm256_set1_ps(1e-3);h.f=-1;h.t=tmax;
+ for(int i=0;i<N8;i+=8){auto L=[&](int k){return _mm256_loadu_ps(&S[k][i]);};__m256 nx=L(0),ny=L(1),nz=L(2);__m256 dn=_mm256_fmadd_ps(nx,dx,_mm256_fmadd_ps(ny,dy,_mm256_mul_ps(nz,dz)));__m256 on=_mm256_fmadd_ps(nx,ox,_mm256_fmadd_ps(ny,oy,_mm256_mul_ps(nz,oz)));__m256 t=_mm256_div_ps(_mm256_sub_ps(L(3),on),dn);__m256 m=_mm256_and_ps(_mm256_cmp_ps(t,e,_CMP_GT_OQ),_mm256_cmp_ps(t,T,_CMP_LT_OQ));if(!_mm256_movemask_ps(m))continue;
+  __m256 px=_mm256_fmadd_ps(t,dx,ox),py=_mm256_fmadd_ps(t,dy,oy),pz=_mm256_fmadd_ps(t,dz,oz);__m256 s=_mm256_sub_ps(_mm256_fmadd_ps(L(4),px,_mm256_fmadd_ps(L(5),py,_mm256_mul_ps(L(6),pz))),L(7));__m256 r=_mm256_sub_ps(_mm256_fmadd_ps(L(8),px,_mm256_fmadd_ps(L(9),py,_mm256_mul_ps(L(10),pz))),L(11));
+  m=_mm256_and_ps(m,_mm256_and_ps(_mm256_and_ps(_mm256_cmp_ps(s,z,_CMP_GE_OQ),_mm256_cmp_ps(s,one,_CMP_LE_OQ)),_mm256_and_ps(_mm256_cmp_ps(r,z,_CMP_GE_OQ),_mm256_cmp_ps(r,one,_CMP_LE_OQ))));int k=_mm256_movemask_ps(m);if(!k)continue;
+  alignas(32)F tt[8],ss[8],rr[8];_mm256_store_ps(tt,t);_mm256_store_ps(ss,s);_mm256_store_ps(rr,r);while(k){int j=__builtin_ctz(k);k&=k-1;int q=S[12][i+j];if(q==1&&rr[j]>ss[j])continue;if(q==2&&rr[j]>1-ss[j])continue;if(ANY)return true;if(tt[j]<h.t){h={tt[j],ss[j],rr[j],i+j};T=_mm256_set1_ps(h.t);}}}
+ return h.f>=0;}
+bool inside(V p){for(auto&b:bs)if(p.x>b.a.x&&p.x<b.b.x&&p.y>b.a.y&&p.y<b.b.y&&p.z>b.a.z&&p.z<b.b.z)return true;for(auto&r:rs)if(p.x>r.a.x&&p.x<r.b.x&&p.z>r.a.z&&p.z<r.b.z&&p.y>r.a.y){F u=r.ax?(p.z-r.a.z)/(r.b.z-r.a.z):(p.x-r.a.x)/(r.b.x-r.a.x);if(!r.up)u=1-u;if(p.y<r.a.y+(r.b.y-r.a.y)*u)return true;}return false;}
+struct Rn{uint32_t s;F n(){s^=s<<13;s^=s>>17;s^=s<<5;return (s>>8)*(1.f/16777216);}};
+vector<V>lm,acc;vector<char>ok;
+V sky(V d){F y=max(0.f,d.y);F g=powf(1-y,3);return V(.010,.013,.030)+V(.050,.026,.070)*g;}
+V direct(V p,V n,Rn&r,int ns){V e;H h;for(auto&l:ls){V c=l.p-p;F q=dot(c,c);F mx=max(l.e.x,max(l.e.y,l.e.z))*l.area;if(mx/q<.0015)continue;F up=.71f*max(sqrtf(dot(l.u,l.u)),sqrtf(dot(l.v,l.v)));if(dot(n,c)<-up||-dot(l.n,c)<-up)continue;int k=q<400?ns:max(2,ns/2);int g=ceilf(sqrtf(k));V s;for(int i=0;i<g*g;i++){V lp=l.p+l.u*((i%g+r.n())/g-.5f)+l.v*((i/g+r.n())/g-.5f);V d=lp-p;F q=dot(d,d),t=sqrtf(q);d=d*(1/t);F a=dot(n,d),b=-dot(l.n,d);if(a<=0||b<=0)continue;if(trace<true>(p,d,t-.02,h))continue;s=s+l.e*(a*b/max(q,.02f)*l.area);}e=e+s*(1.f/(g*g));}
+ for(auto&o:os){V d=o.p-p;F q=dot(d,d),t=sqrtf(q);d=d*(1/t);F a=dot(n,d);if(a<=0||q>900)continue;V j=V(r.n()-.5,r.n()-.5,r.n()-.5)*.5;V dd=norm(o.p+j-p);if(trace<true>(p,dd,t-.3,h))continue;e=e+o.e*(a/max(q,.3f)*.25f);}return e;}
+V look(const Face&f,F s,F t){F x=f.ax+s*(f.w-1),y=f.ay+t*(f.h-1);int X=min((int)x,f.ax+f.w-2),Y=min((int)y,f.ay+f.h-2);F a=x-X,b=y-Y;V r;F w=0;for(int j=0;j<2;j++)for(int i=0;i<2;i++){int k=(Y+j)*AW+X+i;if(!ok[k])continue;F q=(i?a:1-a)*(j?b:1-b);r=r+lm[k]*q;w+=q;}return w>.001?r*(1/w):V();}
+V gather(V p,V n,Rn&r,int N){V T=norm(fabsf(n.y)<.9?cross(n,V(0,1,0)):cross(n,V(1,0,0))),B=cross(n,T);V e;int g=sqrtf(N);for(int i=0;i<g*g;i++){F a=(i%g+r.n())/g*6.2831853f,q=(i/g+r.n())/g;F s=sqrtf(q),c=sqrtf(1-q);V d=T*(cosf(a)*s)+B*(sinf(a)*s)+n*c;H h;if(!trace<false>(p,d,300,h)){e=e+sky(d);continue;}auto&f=fs[h.f];if(dot(f.n,d)>0)continue;V hp=p+d*h.t;if(h.f<NF&&!f.far)e=e+f.c*look(f,h.s,h.r)*(1/3.14159f);if((f.mat==2||f.mat==3||f.mat==10)&&hp.y>4)e=e+V(.05,.035,.022);}return e*(3.14159f/(g*g));}
+template<class Fn>void par(int n,Fn f){atomic<int>i(0);vector<thread>t;for(unsigned k=0;k<thread::hardware_concurrency();k++)t.emplace_back([&]{int j;while((j=i++)<n)f(j);});for(auto&x:t)x.join();}
+int main(int c,char**v){string out=v[1];int Q=c>2?atoi(v[2]):1;auto rv=[](){V a;cin>>a.x>>a.y>>a.z;return a;};cin>>AW>>AH>>NF;for(int i=0;i<NF;i++){Face f;f.o=rv();f.u=rv();f.v=rv();f.n=rv();f.c=rv();cin>>f.mat>>f.far>>f.ax>>f.ay>>f.w>>f.h>>f.tri;fs.push_back(f);}int n;cin>>n;while(n--){Face f{};f.o=rv();f.u=rv();f.v=rv();f.n=rv();f.c=rv();f.mat=5;fs.push_back(f);}cin>>n;while(n--){Box b;b.a=rv();b.b=rv();bs.push_back(b);}cin>>n;while(n--){Ramp r;r.a=rv();r.b=rv();cin>>r.ax>>r.up;rs.push_back(r);}cin>>n;while(n--){Light l;l.p=rv();l.u=rv();l.v=rv();l.n=rv();l.e=rv();l.area=sqrtf(dot(l.u,l.u)*dot(l.v,l.v));ls.push_back(l);}cin>>n;while(n--){Orb o;o.p=rv();o.e=rv();os.push_back(o);}
+ build();lm.assign(AW*AH,V());acc=lm;ok.assign(AW*AH,0);vector<V>dir(AW*AH);
+ auto pos=[&](const Face&f,int i,int j){return f.o+f.u*((F)i/(f.w-1))+f.v*((F)j/(f.h-1));};
+ // pull texels on an edge a little inward so they do not sit inside the neighbouring wall
+ auto P=[&](const Face&f,int i,int j){F s=(F)i/(f.w-1),t=(F)j/(f.h-1);F es=min(.45f,.03f/sqrtf(dot(f.u,f.u))),et=min(.45f,.03f/sqrtf(dot(f.v,f.v)));s=min(1-es,max(es,s));t=min(1-et,max(et,t));if(f.tri==1)t=min(t,s);if(f.tri==2)t=min(t,1-s);return f.o+f.u*s+f.v*t+f.n*.012f;};
+ par(NF,[&](int k){auto&f=fs[k];if(f.far)return;Rn r{(uint32_t)k*7919u+17u};for(int i=0;i<20;i++)r.n();for(int j=0;j<f.h;j++)for(int i=0;i<f.w;i++){V p=P(f,i,j);int a=(f.ay+j)*AW+f.ax+i;if(inside(p))continue;ok[a]=1;dir[a]=direct(p,f.n,r,Q>1?16:6);}});lm=dir;fprintf(stderr,"direct done\n");
+ for(int b=0;b<3;b++){par(NF,[&](int k){auto&f=fs[k];if(f.far)return;Rn r{(uint32_t)k*104729u+b*31u+5u};for(int i=0;i<20;i++)r.n();for(int j=0;j<f.h;j++)for(int i=0;i<f.w;i++){int a=(f.ay+j)*AW+f.ax+i;if(ok[a])acc[a]=gather(P(f,i,j),f.n,r,b==2?(Q>1?256:81):36);}});
+  // indirect light is smooth: blur it within each face to remove grain
+  vector<V>t=acc;for(int it=0;it<2;it++){for(int k=0;k<NF;k++){auto&f=fs[k];if(f.far)continue;for(int j=0;j<f.h;j++)for(int i=0;i<f.w;i++){int a=(f.ay+j)*AW+f.ax+i;if(!ok[a])continue;V s;F w=0;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){int X=i+x,Y=j+y;if(X<0||Y<0||X>=f.w||Y>=f.h)continue;int q=(f.ay+Y)*AW+f.ax+X;if(!ok[q])continue;F g=(x?1:2)*(y?1:2);s=s+acc[q]*g;w+=g;}t[a]=s*(1/w);}}acc=t;}
+  for(int a=0;a<AW*AH;a++)lm[a]=dir[a]+acc[a];fprintf(stderr,"bounce %d done\n",b+1);}
+ // spread light into covered texels and the gutter
+ vector<char>o2=ok;for(int it=0;it<6;it++){auto l2=lm;auto o3=o2;for(int k=0;k<NF;k++){auto&f=fs[k];for(int j=-1;j<=f.h;j++)for(int i=-1;i<=f.w;i++){int x=f.ax+i,y=f.ay+j,a=y*AW+x;if(x<0||y<0||x>=AW||y>=AH||o2[a])continue;V s;F w=0;for(int Y=-1;Y<=1;Y++)for(int X=-1;X<=1;X++){int ii=i+X,jj=j+Y;if(ii<0||jj<0||ii>=f.w||jj>=f.h)continue;int q=(f.ay+jj)*AW+f.ax+ii;if(o2[q]){s=s+lm[q];w++;}}if(w){l2[a]=s*(1/w);o3[a]=1;}}}lm=l2;o2=o3;}
+ {ofstream o(out+"/lm.raw",ios::binary);o.write((char*)lm.data(),lm.size()*12);}
+ int X=37,Z=29,Y=4;F ys[4]={1.f,2.9f,5.4f,8.f};vector<V>pr(X*Z*Y*6);vector<char>pk(X*Z*Y);V ax[6]={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+ par(X*Z*Y,[&](int i){V p(-36+2*(i%X),ys[i/(X*Z)],-28+2*(i/X%Z));if(inside(p)){bool g=false;for(int q=0;q<8&&!g;q++){V a=p+V((q&1)?.7:-.7,0,(q&2)?.7:-.7)*(q&4?1.f:.6f);if(!inside(a)){p=a;g=true;}}if(!g)return;}pk[i]=1;Rn r{(uint32_t)i*6007u+3u};for(int k=0;k<20;k++)r.n();for(int k=0;k<6;k++)pr[i*6+k]=direct(p,ax[k],r,6)+gather(p,ax[k],r,144);});
+ for(int it=0;it<8;it++){auto q=pr;auto k2=pk;for(int i=0;i<X*Z*Y;i++){if(pk[i])continue;int x=i%X,z=i/X%Z,y=i/(X*Z);V s[6];int w=0;for(auto d:{array<int,2>{1,0},{-1,0},{0,1},{0,-1}}){int a=x+d[0],b=z+d[1];if(a<0||b<0||a>=X||b>=Z)continue;int j=y*X*Z+b*X+a;if(!pk[j])continue;w++;for(int k=0;k<6;k++)s[k]=s[k]+pr[j*6+k];}if(w){for(int k=0;k<6;k++)q[i*6+k]=s[k]*(1.f/w);k2[i]=1;}}pr=q;pk=k2;}
+ {ofstream o(out+"/pr.raw",ios::binary);o.write((char*)pr.data(),pr.size()*12);}fprintf(stderr,"probes done\n");}

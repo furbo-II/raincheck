@@ -1,0 +1,10 @@
+# Developer files
+
+The game itself is plain static files in the folder above. Nothing here is loaded by the game.
+
+First run `ln -sfn .. dev/public` from the repository root. The tests and the baker expect the game at `dev/public`. The link is ignored by git, because a link to its own parent would break the page build.
+
+- `node dev/test/nav.js`, `bots.js 1`, `feel.js`, `deadends.js`, `traps.js`, `zones.js`, `life.js`: rules, movement and bots, no browser.
+- `node dev/test/play.js /tmp/out 2,6`: plays in headless Chromium and saves pictures. `phone.js /tmp/out` does so with real touch events.
+- `node dev/test/online.js 2 10`: one host and two guests over WebRTC. Needs the `peer` package in `/tmp/ps/node_modules`.
+- `dev/tools/bake.sh 2`: rebuilds `assets/baked.js`. Needed after any change to `shared/map.js` or `shared/faces.js`.
