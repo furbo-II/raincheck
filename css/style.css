@@ -85,3 +85,4 @@ html.touch #feed{right:auto;left:calc(86px + var(--l,0px));top:calc(140px + var(
 /* thin display text stays readable on bright floors */
 #zstate,#dash span,#nade span,#wname,#arms div,#call span{color:#fff;text-shadow:0 0 4px rgba(8,4,20,.95),0 1px 3px rgba(8,4,20,.95),0 0 12px rgba(8,4,20,.7)}#dash.on span{color:#9beeff}#nade.on span{color:#ffb9cf}#dash:not(.on) span,#nade:not(.on) span{color:rgba(255,255,255,.72)}#dash,#nade,.bars i,#ammo i,#zbar{box-shadow:none}.bars i,#ammo i{background:rgba(12,6,26,.55)}
 html:not(.touch) #arms{padding:8px 12px;border-radius:6px;background:rgba(12,6,26,.52)}
+@media(max-height:480px) and (orientation:landscape){#home #opt{grid-row:4;align-self:start;padding-block:6px}#home #note{grid-row:5}#home #full{grid-row:6}}
