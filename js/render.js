@@ -8,25 +8,27 @@ GFX.css = c => 'rgb(' + c.map(v => Math.round(Math.pow(v, 1 / 2.2) * 255)).join(
 const U = GFX.U = {
   uTime: { value: 0 }, uCam: { value: V3() }, uFlip: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) },
   uLight: { value: null }, uTexA: { value: null }, uTexB: { value: null }, uRoad: { value: null }, uRoof: { value: null }, uSign: { value: null }, uEnv: { value: null }, uRefl: { value: null }, uReflOn: { value: 0 }, uEnvOn: { value: 0 },
-  uDL: { value: Array.from({ length: NDL }, () => new THREE.Vector4(0, -99, 0, 1)) }, uDC: { value: Array.from({ length: NDL }, () => V3()) }, uScale: { value: TEX.scale },
+  uNL: { value: 0 }, uDL: { value: Array.from({ length: NDL }, () => new THREE.Vector4(0, -99, 0, 1)) }, uDC: { value: Array.from({ length: NDL }, () => V3()) }, uScale: { value: TEX.scale },
   uFlash: { value: 0 }, uZone: { value: new THREE.Vector4(0, 0, 0, 0) }, uZoneC: { value: V3() }, uZoneY: { value: new THREE.Vector2(-9, 9) }
 };
 const COMMON = `
-uniform float uTime,uFlip,uFlash; uniform vec3 uCam; uniform vec4 uDL[${NDL}]; uniform vec3 uDC[${NDL}];
+uniform float uTime,uFlip,uFlash; uniform vec3 uCam; uniform vec4 uDL[${NDL}]; uniform vec3 uDC[${NDL}]; uniform int uNL;
 float h21(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
-vec3 dyn(vec3 p, vec3 n){ vec3 s=vec3(0.); for(int i=0;i<${NDL};i++){ vec3 d=uDL[i].xyz-p; float q=dot(d,d),r=uDL[i].w; float a=max(0.,1.-q/(r*r)); s+=uDC[i]*a*a*max(0.,dot(n,d)/sqrt(q+.02))/(1.+q*.35); } return s; }
+vec3 dyn(vec3 p, vec3 n){ vec3 s=vec3(0.); for(int i=0;i<${NDL};i++){ if(i>=uNL) break; vec3 d=uDL[i].xyz-p; float q=dot(d,d),r=uDL[i].w; float a=max(0.,1.-q/(r*r)); s+=uDC[i]*a*a*max(0.,dot(n,d)/sqrt(q+.02))/(1.+q*.35); } return s; }
 vec3 skyCol(vec3 d){ float y=max(d.y,0.); vec3 c=mix(vec3(.070,.030,.105),vec3(.006,.008,.024),pow(y,.45)); float a=atan(d.x,d.z); c+=vec3(.10,.03,.02)*pow(1.-y,6.)*(.5+.5*sin(a*2.+1.)); c+=vec3(.0,.05,.08)*pow(1.-y,7.)*(.5+.5*sin(a*3.+4.));
  vec2 q=d.xz/(d.y+.28)*1.3+uTime*.006; float cl=vn(q*1.4)*.6+vn(q*3.1)*.3+vn(q*7.)*.1; c+=vec3(.060,.034,.075)*smoothstep(.42,.85,cl)*smoothstep(0.,.25,d.y); return c*(1.+uFlash*5.); }
-vec3 fogIt(vec3 c, vec3 w){ vec3 d=w-uCam; float l=length(d); d/=max(l,.001); float f=1.-exp(-l*.0078-max(0.,l-60.)*.006); f*=1.-smoothstep(10.,60.,w.y)*.35; return mix(c,skyCol(vec3(d.x,abs(d.y)*.25,d.z))*1.15,f); }
+// the sky near the horizon without clouds, cheap enough to run for every fogged pixel
+vec3 fogCol(vec3 d){ vec3 c=mix(vec3(.070,.030,.105),vec3(.006,.008,.024),pow(d.y,.45)); vec2 q=d.xz/sqrt(max(dot(d.xz,d.xz),1e-4)); float s2=2.*q.x*q.y,c2=q.y*q.y-q.x*q.x,s3=q.x*(3.-4.*q.x*q.x),c3=q.y*(4.*q.y*q.y-3.); float h=1.-d.y,h2=h*h,h6=h2*h2*h2; c+=vec3(.10,.03,.02)*h6*(.5+.5*(s2*.5403+c2*.8415)); c+=vec3(0.,.05,.08)*h6*h*(.5-.5*(s3*.6536+c3*.7568)); return c*(1.+uFlash*5.); }
+vec3 fogIt(vec3 c, vec3 w){ vec3 d=w-uCam; float l=length(d); d/=max(l,.001); float f=1.-exp(-l*.0078-max(0.,l-60.)*.006); f*=1.-smoothstep(10.,60.,w.y)*.35; return mix(c,fogCol(vec3(d.x,abs(d.y)*.25,d.z))*1.15,f); }
 `;
 GFX.mat = {};
 const mk = (name, vs, fs, o = {}, extra = {}) => GFX.mat[name] = new THREE.ShaderMaterial({ uniforms: Object.assign({}, U, extra), vertexShader: COMMON + vs, fragmentShader: COMMON + fs, ...o });
 
 // ---------- city surfaces
-mk('city', `attribute vec3 aT; attribute vec3 aM; attribute vec2 aU,aL; varying vec3 vW,vN,vT; varying vec2 vU,vL; flat varying vec3 vM; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normal; vT=aT; vU=aU; vL=aL; vM=aM; gl_Position=projectionMatrix*viewMatrix*w; }`,
+mk('city', `attribute vec3 aT; attribute vec3 aM; attribute vec2 aU,aL; varying vec3 vW,vN,vT; varying vec2 vU,vL; flat varying vec3 vM; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normal; vT=aT; vU=aU; vL=aL; vM=aM; gl_Position=projectionMatrix*viewMatrix*w; if(uFlip<0.&&aM.x>3.5&&aM.x<4.5) gl_Position=vec4(2.,2.,2.,1.); }`, // the ground is left out of its own reflection here; a discard would cost phones their hidden-surface removal
 `precision highp sampler2DArray; varying vec3 vW,vN,vT; varying vec2 vU,vL; flat varying vec3 vM; uniform sampler2D uLight,uRoad,uRoof,uRefl; uniform sampler2DArray uTexA,uTexB; uniform samplerCube uEnv; uniform float uScale[11],uReflOn,uEnvOn; uniform vec2 uRes; uniform vec4 uZone; uniform vec3 uZoneC; uniform vec2 uZoneY;
-void main(){ if(uFlip<0.&&vW.y<.02) discard; int m=int(vM.x+.5); vec3 n=normalize(vN); vec3 v=uCam-vW; if(uFlip<0.) v.y=-uCam.y-vW.y; float dist=length(v); v/=dist; vec2 uv=vU/uScale[m]; bool gnd=m==4&&n.y>.5;
+void main(){ int m=int(vM.x+.5); vec3 n=normalize(vN); vec3 v=uCam-vW; if(uFlip<0.) v.y=-uCam.y-vW.y; float dist=length(v); v/=dist; vec2 uv=vU/uScale[m]; bool gnd=m==4&&n.y>.5;
  vec4 A=texture(uTexA,vec3(uv,float(m))),B=texture(uTexB,vec3(uv,float(m))); vec3 alb=A.rgb*2.*vT; float rough=B.z; vec3 T=abs(n.y)>.5?vec3(1,0,0):normalize(cross(vec3(0,1,0),n)); vec3 Bt=abs(n.y)>.5?vec3(0,0,-1):vec3(0,1,0); vec2 nm=(B.xy-.5)*2.; vec3 nn=normalize(n+(T*nm.x+Bt*nm.y)*.55);
  vec3 L=vec3(0.); if(vM.z<.5){ L=texture2D(uLight,vL).rgb; L=L*L*6.; } else L=vec3(.05,.04,.08);
  vec3 c; vec3 emi=vec3(0.);
@@ -40,19 +42,19 @@ void main(){ if(uFlip<0.&&vW.y<.02) discard; int m=int(vM.x+.5); vec3 n=normaliz
   rp*=smoothstep(26.,8.,dist)*open; alb*=mix(1.,.55,wet); vec3 rn=normalize(vec3(nm.x*mix(.30,.02,puddle),1.,-nm.y*mix(.30,.02,puddle))+vec3(rp.x,0.,rp.y)*(.10+.16*puddle));
   float fr=.035+.965*pow(1.-max(0.,dot(v,rn)),5.); vec2 su=gl_FragCoord.xy/uRes; su+=rn.xz*vec2(.32,.55)/(1.+dist*.05); su.y-=0.; float lod=mix(4.6,.4,puddle)+nm.x*0.;
   vec3 rf=uReflOn>.5?textureLod(uRefl,su,lod).rgb:skyCol(reflect(-v,rn)); spec=rf*(fr*1.0+mix(.10,.30,puddle))*wet; nn=normalize(mix(nn,rn,.7));
- } else { R=reflect(-v,nn); float gl=1.-rough; float fr=.04+.96*pow(1.-max(0.,dot(v,nn)),5.); float occ=clamp(dot(L,vec3(.33))*2.2+.12,0.,1.3); if(uEnvOn>.5) spec=textureLod(uEnv,R,rough*6.5).rgb*(fr*.55+.10*gl)*gl*occ*1.5; if(A.a>.3) spec*=2.; }
+ } else { R=reflect(-v,nn); float gl=1.-rough; float fr=.04+.96*pow(1.-max(0.,dot(v,nn)),5.); float occ=clamp(dot(L,vec3(.33))*2.2+.12,0.,1.3); if(uEnvOn>.5&&uFlip>0.) spec=textureLod(uEnv,R,rough*6.5).rgb*(fr*.55+.10*gl)*gl*occ*1.5; if(A.a>.3) spec*=2.; }
  vec3 dl=dyn(vW,nn); c=alb*(L*.62+dl)+spec+emi;
- vec3 hv; for(int i=0;i<${NDL};i++){ vec3 d=uDL[i].xyz-vW; float q=dot(d,d); if(q<uDL[i].w*uDL[i].w){ hv=normalize(normalize(d)+v); c+=uDC[i]*pow(max(0.,dot(nn,hv)),60.)*(gnd?.9:.35)*(1.-rough)/(1.+q*.2); } }
+ vec3 hv; if(uFlip>0.) for(int i=0;i<${NDL};i++){ if(i>=uNL) break; vec3 d=uDL[i].xyz-vW; float q=dot(d,d); if(q<uDL[i].w*uDL[i].w){ hv=normalize(normalize(d)+v); c+=uDC[i]*pow(max(0.,dot(nn,hv)),60.)*(gnd?.9:.35)*(1.-rough)/(1.+q*.2); } }
  // capture zone outline, projected on whatever stands in it
  if(uZone.z>0.&&n.y>.5&&vW.y>uZoneY.x&&vW.y<uZoneY.y){ vec2 q=abs(vW.xz-uZone.xy)-uZone.zw; float d=max(q.x,q.y); float e=smoothstep(.16,.03,abs(d+.1))+step(d,0.)*(.05+.10*smoothstep(.90,1.,sin((vW.x+vW.z)*2.2-uTime*2.5))); c+=uZoneC*e; }
  gl_FragColor=vec4(fogIt(c,vW),1.); }`, { glslVersion: null });
 
 // ---------- lit solids (cars, robots, guns). ambient cube from the baked probes
 mk('solid', `attribute vec3 aCol; attribute float aGlow; varying vec3 vW,vN,vC; varying float vG; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normalize(mat3(modelMatrix)*normal); vN.y*=uFlip; vC=aCol; vG=aGlow; gl_Position=projectionMatrix*viewMatrix*w; }`,
-`varying vec3 vW,vN,vC; varying float vG; uniform samplerCube uEnv; uniform float uEnvOn; void main(){ if(uFlip<0.&&vW.y<.0) discard; vec3 n=normalize(vN),v=normalize(uCam-vW); vec3 c=vC; if(vG<.5){ float fr=pow(1.-max(0.,dot(n,v)),4.); if(uEnvOn>.5) c+=textureLod(uEnv,reflect(-v,n),1.8).rgb*(.05+.5*fr); c+=dyn(vW,n)*vC*2.; } else c=vC*vG; gl_FragColor=vec4(fogIt(c,vW),1.); }`);
+`varying vec3 vW,vN,vC; varying float vG; uniform samplerCube uEnv; uniform float uEnvOn; void main(){ vec3 n=normalize(vN),v=normalize(uCam-vW); vec3 c=vC; if(vG<.5){ float fr=pow(1.-max(0.,dot(n,v)),4.); if(uEnvOn>.5) c+=textureLod(uEnv,reflect(-v,n),1.8).rgb*(.05+.5*fr); c+=dyn(vW,n)*vC*2.; } else c=vC*vG; gl_FragColor=vec4(fogIt(c,vW),1.); }`);
 const robotU = () => ({ uP: { value: Array.from({ length: 12 }, () => new THREE.Matrix4()) }, uA: { value: Array.from({ length: 6 }, () => V3(.2, .2, .2)) }, uTint: { value: V3(1, 1, 1) }, uHurt: { value: 0 }, uGhost: { value: 0 }, uFogOn: { value: 1 }, uRot: { value: new THREE.Matrix3() } });
 const rvs = `attribute vec3 aCol; attribute float aGlow; attribute float aPart; uniform mat4 uP[12]; varying vec3 vW,vN,vC,vO; varying float vG; void main(){ mat4 P=uP[int(aPart+.5)]; vec4 w=modelMatrix*(P*vec4(position,1.)); vW=vec3(w.x,w.y*uFlip,w.z); vN=normalize(mat3(modelMatrix)*(mat3(P)*normal)); vN.y*=uFlip; vC=aCol; vG=aGlow; vO=position; gl_Position=projectionMatrix*viewMatrix*w; }`;
-const rfs = `varying vec3 vW,vN,vC,vO; varying float vG; uniform samplerCube uEnv; uniform float uEnvOn,uHurt,uGhost,uFogOn; uniform vec3 uA[6],uTint; uniform mat3 uRot; void main(){ if(uFlip<0.&&vW.y<.0) discard; vec3 n=normalize(vN),v=normalize(uFogOn>.5?uCam-vW:-vW); vec3 q=n*n; vec3 L=(n.x>0.?uA[0]:uA[1])*q.x+(n.y>0.?uA[2]:uA[3])*q.y+(n.z>0.?uA[4]:uA[5])*q.z; L=max(L,vec3(.10,.10,.13)); float fr=pow(1.-max(0.,dot(n,v)),3.);
+const rfs = `varying vec3 vW,vN,vC,vO; varying float vG; uniform samplerCube uEnv; uniform float uEnvOn,uHurt,uGhost,uFogOn; uniform vec3 uA[6],uTint; uniform mat3 uRot; void main(){ vec3 n=normalize(vN),v=normalize(uFogOn>.5?uCam-vW:-vW); vec3 q=n*n; vec3 L=(n.x>0.?uA[0]:uA[1])*q.x+(n.y>0.?uA[2]:uA[3])*q.y+(n.z>0.?uA[4]:uA[5])*q.z; L=max(L,vec3(.10,.10,.13)); float fr=pow(1.-max(0.,dot(n,v)),3.);
  vec3 c; if(vG<.5){ vec3 al=vC; c=al*(L*.62+(uFogOn>.5?dyn(vW,n):vec3(0.))); if(uEnvOn>.5) c+=textureLod(uEnv,uRot*reflect(-v,n),2.6).rgb*(.05+.55*fr)*(.35+dot(L,vec3(.4))); c+=uTint*(fr*.30+.012); } else if(vG<1.5) c=uTint*1.0*(.25+dot(L,vec3(.33))); else c=mix(uTint,vec3(1.),.25)*(vG-1.)*vC;
  c+=vec3(1.6,.5,.4)*uHurt*(.3+fr); if(uGhost>.01){ float s=step(.5,fract(vW.y*14.-uTime*3.)); c=mix(c,uTint*(.5+fr*2.)*(.6+.4*s),uGhost); } if(uFogOn>.5) c=fogIt(c,vW); gl_FragColor=vec4(c,1.); }`;
 GFX.robotMat = () => new THREE.ShaderMaterial({ uniforms: Object.assign(robotU(), U), vertexShader: COMMON + rvs, fragmentShader: COMMON + rfs });
@@ -65,6 +67,24 @@ mk('shaft', `attribute vec3 aCol; attribute float aK; varying vec3 vC,vW,vN; var
 mk('holo', `attribute vec3 aCol; varying vec3 vW,vN; void main(){ vec3 p=position; float g=step(.985,h21(vec2(floor(uTime*9.),floor(p.y*6.)))); p.x+=g*.12; vec4 w=modelMatrix*vec4(p,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`, `varying vec3 vW,vN; void main(){ vec3 v=normalize(uCam-vW); float f=pow(1.-abs(dot(normalize(vN),v)),1.5); float s=.55+.45*step(.45,fract(vW.y*16.-uTime*1.2)); vec3 c=mix(vec3(.05,.75,1.),vec3(1.,.2,.7),smoothstep(3.,6.2,vW.y+sin(uTime*.7)*.6)); gl_FragColor=vec4(c*(.10+f*1.0)*s,1.); }`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 mk('sky', `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*vec3(position.x,position.y*uFlip,position.z),1.); gl_Position=p.xyww; }`, `varying vec3 vD; void main(){ gl_FragColor=vec4(skyCol(normalize(vD)),1.); }`, { side: THREE.DoubleSide, depthWrite: false });
 mk('zone', `attribute vec2 aU; varying vec2 vU; varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vU=aU; gl_Position=projectionMatrix*viewMatrix*w; }`, `varying vec2 vU; varying vec3 vW; uniform vec3 uZoneC; void main(){ float h=vU.y; float a=pow(1.-h,2.4)*.36+smoothstep(.03,.0,h)*.8; a*=.75+.25*sin(vU.x*3.+uTime*2.); a+=smoothstep(.93,1.,sin(vU.x*6.283*.5))*pow(1.-h,1.5)*.25; a*=smoothstep(.4,2.6,length(uCam-vW)); gl_FragColor=vec4(uZoneC*a,1.); }`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+
+// ---------- marks left by shots: a dark scorch whose middle glows and cools
+mk('mark', `attribute vec2 aU; attribute vec4 aC; varying vec2 vU; varying vec4 vC; varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vU=aU; vC=aC; gl_Position=projectionMatrix*viewMatrix*w; gl_Position.z-=.0006*gl_Position.w; }`, `varying vec2 vU; varying vec4 vC; varying vec3 vW; void main(){ float age=uTime-vC.w,r=length(vU); r+=(vn(vU*3.+vC.w*7.)-.5)*.5; float a=smoothstep(.95,.25,r)*.82*smoothstep(24.,16.,age); if(age<0.||age>24.) a=0.; vec3 c=vC.rgb*exp(-age*3.6)*pow(smoothstep(.5,.0,r),2.)*(.4+vn(vU*9.)*1.2)*2.*step(0.,age); gl_FragColor=vec4(vec3(.012,.012,.016)*a+c,a); }`, { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+const makeMarks = (W, cap = 220) => {
+  const g = new THREE.BufferGeometry(), p = new Float32Array(cap * 18), u = new Float32Array(cap * 12), c = new Float32Array(cap * 24).fill(-99); let n = 0; const Q = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]; for (let i = 0; i < cap; i++) u.set(Q, i * 12);
+  const P = new THREE.BufferAttribute(p, 3), C = new THREE.BufferAttribute(c, 4); g.setAttribute('position', P); g.setAttribute('aU', new THREE.BufferAttribute(u, 2)); g.setAttribute('aC', C); const m = new THREE.Mesh(g, GFX.mat.mark); m.frustumCulled = false; m.renderOrder = 6; W.add(m);
+  GFX.decal = (x, y, z, nx, ny, nz, s, col) => { const a = Math.random() * 6.28, up = Math.abs(ny) > .7, t = V3(up ? 1 : -nz, 0, up ? 0 : nx).normalize(), N = V3(nx, ny, nz), b = N.clone().cross(t).normalize(); t.crossVectors(b, N); const ca = Math.cos(a) * s, sa = Math.sin(a) * s, k = n++ % cap; for (let i = 0; i < 6; i++) { const q = Q[i * 2], w = Q[i * 2 + 1], e = q * ca - w * sa, f = q * sa + w * ca; p.set([x + t.x * e + b.x * f + nx * .006, y + t.y * e + b.y * f + ny * .006, z + t.z * e + b.z * f + nz * .006], k * 18 + i * 3); c.set([...col, U.uTime.value], k * 24 + i * 4); } P.needsUpdate = C.needsUpdate = true; };
+  GFX.decal.clear = () => { c.fill(-99); C.needsUpdate = true; };
+};
+// ---------- small signs of life: steam from street vents, traffic between the towers, patrol drones
+const VENTS = [[-10.6, .02, -5.4], [8.4, .02, 3.2], [-29, .02, -8], [30.4, .02, 6], [-2.6, .02, 21.6], [15.6, .02, -23], [-20, .02, 23.6]];
+GFX.life = t => {
+  const S = GFX.sp, h = n => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
+  VENTS.forEach((v, k) => { for (let i = 0; i < 6; i++) { const f = (t * .23 + i / 6 + h(k)) % 1, n = Math.floor(t * .23 + i / 6 + h(k)) * 7 + i + k * 31; S.add(v[0] + (h(n) - .5) * .4 + f * f * 1.1, v[1] + .15 + f * 2.7, v[2] + (h(n + 3) - .5) * .4 + f * .4, .28 + f * 1.0, [.22, .20, .27], (1 - f) * Math.min(1, f * 7) * .75, .22, 1, h(n) * 6); } });
+  for (let n = 0; n < 26; n++) { const lane = n % 4, f = ((t * (.018 + lane * .004) + n * .137) % 1) * 2 - 1, d = lane & 1 ? -1 : 1, y = 27 + lane * 6 + h(n) * 2, X = lane < 2 ? f * 90 * d : (lane === 2 ? -44 : 46), Z = lane < 2 ? (lane ? 44 : -46) : f * 90 * d, L = 4.5 * d, c = n % 3 ? [1, .16, .12] : [.8, .9, 1]; S.add(X, y, Z, .8, c, 1.1); S.beam(lane < 2 ? X - L : X, y, lane < 2 ? Z : Z - L, X, y, Z, .16, c, 1.2, 1); }
+  for (let k = 0; k < 3; k++) { const a = t * (.10 + k * .03) * (k & 1 ? -1 : 1) + k * 2.1, x = Math.sin(a) * (17 + k * 5), z = Math.cos(a * 1.3) * (12 + k * 3), y = 11.5 + k * 1.6 + Math.sin(t * .8 + k) * .5, D = GFX.drones[k]; D.position.set(x, y, z); D.rotation.set(0, a * 1.2 + 1.5, Math.sin(t + k) * .12); const on = (t * 1.1 + k * .3) % 1 < .12; if (on) S.add(x, y - .22, z, .9, [1, .15, .12], 2); S.beam(x, y - .15, z, x + Math.sin(t * .5 + k) * 2.5, y - 5.5, z + Math.cos(t * .4 + k) * 2.5, .55, [.35, .6, 1], .10); S.add(x, y - .1, z, .5, [.5, .8, 1], .9); }
+};
+const droneGeo = () => { const b = new Build(), D = [.05, .055, .07]; b.box(0, 0, 0, .7, .22, .9, D, 0, .2); b.box(0, -.13, -.32, .22, .1, .2, [.6, .9, 1.4], 1); for (const x of [-1, 1]) for (const z of [-1, 1]) { b.box(x * .5, .03, z * .45, .5, .05, .08, D); b.cyl(x * .78, .04, z * .5, .30, .30, .05, 10, [.09, .1, .12]); } return b.geo(); };
 
 // ---------- geometry builder: flat shaded primitives with colour, glow and body part
 class Build {
@@ -207,7 +227,7 @@ GFX.init = async (canvas, progress = () => { }) => {
   const mesh = (g, m, o = 0) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = o; W.add(q); return q; };
   mesh(new THREE.IcosahedronGeometry(1, 3), GFX.mat.sky, 5); mesh(cityGeo(), GFX.mat.city); mesh(signGeo(), GFX.mat.sign, 1); mesh(glowGeo(), GFX.mat.glow, 1); mesh(carGeo(), GFX.mat.solid, 1); GFX.shafts = mesh(shaftGeo(), GFX.mat.shaft, 8); GFX.holo = mesh(holoGeo(), GFX.mat.holo, 8);
   { const p = [], u = []; const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; for (const [s, h] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { p.push(a[0] + (b[0] - a[0]) * s, h, a[1] + (b[1] - a[1]) * s); u.push((i + s) * 4, h); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aU', new THREE.Float32BufferAttribute(u, 2)); GFX.zone = mesh(g, GFX.mat.zone, 8); GFX.zone.visible = false; }
-  GFX.sp = new Sprites(W, 2600); GFX.rain = makeRain(sc, 2600); GFX.post = new Post(r);
+  GFX.sp = new Sprites(W, 2900); makeMarks(W); { const g = droneGeo(); GFX.drones = [0, 1, 2].map(() => mesh(g, GFX.mat.solid, 1)); } GFX.rain = makeRain(sc, 2600); GFX.post = new Post(r);
   GFX.vscene = new THREE.Scene(); GFX.vcam = new THREE.PerspectiveCamera(54, 1, .01, 10);
   // one reflection cube for everything that is not the road
   const ct = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cc = new THREE.CubeCamera(.1, 260, ct); cc.position.set(-2, 3.2, 8.4); U.uCam.value.copy(cc.position); GFX.rain.visible = false; sc.add(cc); cc.update(r, sc); sc.remove(cc); GFX.rain.visible = true; U.uEnv.value = ct.texture; U.uEnvOn.value = 1;
@@ -215,7 +235,7 @@ GFX.init = async (canvas, progress = () => { }) => {
 };
 GFX.resize = () => { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 1.5) * GFX.q.scale; GFX.r.setPixelRatio(1); GFX.r.setSize(Math.max(2, w * d | 0), Math.max(2, h * d | 0), false); const W = GFX.r.domElement.width, H = GFX.r.domElement.height; GFX.post.size(W, H, d <= 1.1 ? 4 : 2); U.uRes.value.set(W, H); GFX.refl?.dispose(); GFX.refl = new THREE.WebGLRenderTarget(W / 2 | 0, H / 2 | 0, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); U.uRefl.value = GFX.refl.texture; GFX.cam.aspect = GFX.vcam.aspect = w / h; };
 // dynamic lights for this frame
-let nl = 0; GFX.lightsBegin = () => { nl = 0; for (let i = 0; i < NDL; i++) { U.uDC.value[i].set(0, 0, 0); U.uDL.value[i].set(0, -99, 0, 1); } }; GFX.light = (x, y, z, r, c, k) => { if (nl >= NDL) return; U.uDL.value[nl].set(x, y, z, r); U.uDC.value[nl++].set(c[0] * k, c[1] * k, c[2] * k); };
+let nl = 0; GFX.lightsBegin = () => { nl = U.uNL.value = 0; for (let i = 0; i < NDL; i++) { U.uDC.value[i].set(0, 0, 0); U.uDL.value[i].set(0, -99, 0, 1); } }; GFX.light = (x, y, z, r, c, k) => { if (nl >= NDL) return; U.uDL.value[nl].set(x, y, z, r); U.uDC.value[nl++].set(c[0] * k, c[1] * k, c[2] * k); U.uNL.value = nl; };
 GFX.frame = () => {
   const r = GFX.r, c = GFX.cam; c.updateProjectionMatrix(); c.updateMatrixWorld(); U.uCam.value.copy(c.position); GFX.holo.rotation.y = U.uTime.value * .4;
   if (GFX.q.refl && c.position.y < 14) { // draw the city upside down, then let the wet road show it
