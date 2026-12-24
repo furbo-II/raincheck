@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Raincheck</title>
+<meta name="claude:search" content="Raincheck is a first-person arena shooter in a small neon city in the rain. You play an armoured robot, carry four sci-fi weapons and fight seven bots over a capture zone that keeps moving. Runs in the browser with keyboard and mouse or trackpad; similar in feel to Quake or Unreal Tournament.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Saira+Semi+Condensed:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" hidden>
+  <div id="top"><div id="zone"><b id="zname"></b><span id="zstate"></span><i id="zbar"><u></u></i></div><div id="clock"></div></div>
+  <ol id="board"></ol>
+  <div id="feed" aria-live="off"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><b></b></div><div id="hitm"></div><div id="scope"></div>
+  <div id="marks"></div><div id="hurtdir"></div>
+  <div id="call"></div><div id="tags"></div>
+  <div id="life"><div class="num" id="hp">100</div><div class="bars"><i id="shb"><u></u></i><i id="hpb"><u></u></i></div></div>
+  <div id="dash"><u></u><span>Dash</span></div>
+  <div id="arms"></div>
+  <div id="ammo"><b id="amm">30</b><span id="wname"></span><i id="relb"><u></u></i></div>
+  <canvas id="radar" width="300" height="240"></canvas>
+  <div id="deadbox" hidden><p id="deadby"></p><span id="deadt"></span></div>
+</div>
+<div id="tab" hidden></div>
+<main id="menu">
+  <section id="home">
+    <h1>Raincheck</h1>
+    <p class="lead">One small district, four weapons, and a capture zone that never stays put.</p>
+    <div id="load"><i><u></u></i><span>Loading</span></div>
+    <div id="acts" hidden>
+      <label class="field"><span>Name</span><input id="nick" maxlength="14" autocomplete="off" spellcheck="false"></label>
+      <button class="go" id="solo">Play against bots</button>
+      <div id="net" hidden>
+        <button id="host">Host an online match</button>
+        <form id="joinf"><input id="code" maxlength="6" placeholder="Match code" autocomplete="off" spellcheck="false" aria-label="Match code"><button id="join">Join</button></form>
+      </div>
+      <p id="note" role="status"></p>
+      <button class="txt" id="opt">Settings and controls</button>
+    </div>
+  </section>
+  <section id="paused" hidden>
+    <h2>Paused</h2><p id="invite" hidden></p>
+    <button class="go" id="resume">Back to the match</button><button id="opt2">Settings and controls</button><button id="quit">Leave match</button>
+  </section>
+  <section id="settings" hidden>
+    <h2>Settings</h2>
+    <div class="cols"><div id="sets"></div><div id="keys"></div></div>
+    <button class="go" id="back">Done</button>
+  </section>
+</main>
+<script src="vendor/three.min.js"></script>
+<script src="shared/map.js"></script><script src="shared/sim.js"></script><script src="shared/nav.js"></script><script src="shared/room.js"></script><script src="shared/faces.js"></script>
+<script src="assets/baked.js"></script><script src="js/textures.js"></script><script src="js/render.js"></script><script src="js/audio.js"></script><script src="js/net.js"></script><script src="js/game.js"></script><script src="js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+'use strict';
+// Movement, collision, weapons and rays. The host and every client run exactly this code.
+(root => {
+const MAP = root.MAP, DT = 1 / 60;
+const K = { F: 1, B: 2, L: 4, R: 8, JUMP: 16, FIRE: 32, DASH: 64, ZOOM: 128, RELOAD: 256 };
+const HW = .36, HT = 1.8, EYE = 1.62, STEP = .5, GRAV = 24;
+
+// ---- weapons. dmg per pellet, cd seconds between shots, kick = view recoil in radians
+const WEAPONS = [
+  { id: 'pulse', name: 'Pulse rifle', auto: 1, dmg: 13, head: 1.6, pellets: 1, cd: .105, mag: 30, reload: 1.45, spread: .009, bloom: .0032, bloomMax: .034, range: 120, fall: [28, 60, .6], kick: .0075, zoom: 1.45, push: 0 },
+  { id: 'scatter', name: 'Scattergun', auto: 0, dmg: 10, head: 1.3, pellets: 10, cd: .78, mag: 6, reload: 1.7, spread: .062, bloom: 0, bloomMax: 0, range: 50, fall: [7, 24, .15], kick: .045, zoom: 1.2, push: 2.2 },
+  { id: 'rail', name: 'Railgun', auto: 0, dmg: 80, head: 1.6, pellets: 1, cd: 1.25, mag: 4, reload: 2.0, spread: 0, bloom: 0, bloomMax: 0, range: 200, pierce: 1, kick: .05, zoom: 3, push: 3 },
+  { id: 'plasma', name: 'Plasma launcher', auto: 0, dmg: 88, head: 1, pellets: 0, cd: .82, mag: 4, reload: 1.9, spread: 0, bloom: 0, bloomMax: 0, range: 0, proj: { v: 34, g: 7, r: 4.2, life: 3, direct: 20, knock: 13.5 }, kick: .035, zoom: 1.25, push: 1.5 }
+];
+const SWITCH = .32;
+
+// ---- broad phase
+const CELL = 4, GX = 24, GZ = 20, OX = -48, OZ = -40, grid = Array.from({ length: GX * GZ }, () => []);
+MAP.solid.forEach(b => { for (let i = Math.max(0, Math.floor((b.x0 - .5 - OX) / CELL)); i <= Math.min(GX - 1, Math.floor((b.x1 + .5 - OX) / CELL)); i++) for (let k = Math.max(0, Math.floor((b.z0 - .5 - OZ) / CELL)); k <= Math.min(GZ - 1, Math.floor((b.z1 + .5 - OZ) / CELL)); k++) grid[k * GX + i].push(b); });
+const EMPTY = [];
+const near = (x, z) => { const i = Math.floor((x - OX) / CELL), k = Math.floor((z - OZ) / CELL); return i < 0 || k < 0 || i >= GX || k >= GZ ? EMPTY : grid[k * GX + i]; };
+const E = 1e-4;
+const hitBox = (x, y, z, hw = HW, ht = HT) => { // box overlapping a standing player at feet y
+  for (const b of near(x, z)) if (x + hw > b.x0 + E && x - hw < b.x1 - E && z + hw > b.z0 + E && z - hw < b.z1 - E && y + ht > b.y0 + E && y < b.y1 - E) return b;
+  return null;
+};
+const rampH = (r, x, z) => { const u = r.dir[0] === 'x' ? (x - r.x0) / (r.x1 - r.x0) : (z - r.z0) / (r.z1 - r.z0); const t = Math.max(0, Math.min(1, r.dir[1] === '+' ? u : 1 - u)); return r.y0 + (r.y1 - r.y0) * t; };
+const onRamp = (x, z, m = 0) => { for (const r of MAP.ramps) if (x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m) return r; return null; };
+const rampBlocks = (x, y, z) => { const r = onRamp(x, z, HW * .6); return r && y < rampH(r, x, z) - .6 && y + HT > r.y0; };
+const blocked = (x, y, z) => hitBox(x, y, z) || rampBlocks(x, y, z);
+
+const newPlayer = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, jumps: 0, dashCd: 0, dashT: 0, dx: 0, dz: 0, pad: 0, yaw: 0, pitch: 0, w: 0, want: 0, sw: 0, cd: 0, rel: 0, bloom: 0, ammo: WEAPONS.map(w => w.mag), lb: 0, seq: 0 });
+const STATE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'g', 'jumps', 'dashCd', 'dashT', 'dx', 'dz', 'pad', 'w', 'want', 'sw', 'cd', 'rel', 'bloom', 'lb', 'seq'];
+const copyState = (a, b) => { for (const k of STATE) a[k] = b[k]; for (let i = 0; i < 4; i++) a.ammo[i] = b.ammo[i]; return a; };
+
+// advance one command; returns bit flags for sound and effects
+const EV = { JUMP: 1, LAND: 2, DASH: 4, PAD: 8, DJUMP: 16 };
+function move(p, c) {
+  let ev = 0; const b = c.b, press = b & ~p.lb, sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
+  let f = (b & K.F ? 1 : 0) - (b & K.B ? 1 : 0), s = (b & K.R ? 1 : 0) - (b & K.L ? 1 : 0);
+  const l = Math.hypot(f, s) || 1; f /= l; s /= l; const wx = -sy * f + cy * s, wz = -cy * f - sy * s, moving = f || s;
+  const max = 7.6 * (b & K.ZOOM ? .62 : 1) * (p.w === 2 || p.w === 3 ? .95 : 1);
+  p.dashCd = Math.max(0, p.dashCd - DT); p.pad = Math.max(0, p.pad - DT);
+  if (p.g && !(p.dashT > 0)) { const v = Math.hypot(p.vx, p.vz); if (v > 0) { const n = Math.max(0, v - Math.max(v, 3) * 9.5 * DT) / v; p.vx *= n; p.vz *= n; } }
+  if (moving) { const add = max - (p.vx * wx + p.vz * wz); if (add > 0) { const a = Math.min(add, (p.g ? 95 : 26) * DT); p.vx += wx * a; p.vz += wz * a; } }
+  if (press & K.DASH && p.dashCd <= 0) { p.dashCd = 2.2; p.dashT = .15; if (moving) { p.dx = wx; p.dz = wz; } else { p.dx = -sy; p.dz = -cy; } ev |= EV.DASH; if (p.vy < 0) p.vy = 0; }
+  if (p.dashT > 0) { p.dashT -= DT; p.vx = p.dx * 19; p.vz = p.dz * 19; if (p.dashT <= 0) { p.vx = p.dx * 9; p.vz = p.dz * 9; } }
+  if (press & K.JUMP) { if (p.g) { p.vy = 8.3; p.g = 0; p.jumps = 1; ev |= EV.JUMP; } else if (p.jumps < 2) { p.vy = 7.9; p.jumps = 2; ev |= EV.DJUMP; } }
+  const wasG = p.g; p.vy -= GRAV * DT * (p.dashT > 0 ? .3 : 1); if (p.vy < -32) p.vy = -32;
+  const fall = p.vy, n = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy), Math.abs(p.vz)) * DT / .25)), h = DT / n; p.g = 0;
+  for (let i = 0; i < n; i++) {
+    for (const ax of ['x', 'z']) {
+      const v = ax === 'x' ? 'vx' : 'vz', o = p[ax]; if (!p[v]) continue; p[ax] = o + p[v] * h;
+      const q = hitBox(p.x, p.y, p.z);
+      if (q) { const up = q.y1 - p.y; if ((wasG || p.g) && up <= STEP && !blocked(p.x, q.y1, p.z)) p.y = q.y1; else { p[ax] = p[v] > 0 ? q[ax + '0'] - HW : q[ax + '1'] + HW; if (Math.abs(p[ax] - o) > Math.abs(p[v] * h) + .02) p[ax] = o; p[v] = 0; } }
+      else if (rampBlocks(p.x, p.y, p.z)) { p[ax] = o; p[v] = 0; }
+    }
+    p.y += p.vy * h; const q = hitBox(p.x, p.y, p.z);
+    if (q) { if (p.vy <= 0) { p.y = q.y1; p.g = 1; } else p.y = q.y0 - HT; p.vy = 0; }
+    const r = onRamp(p.x, p.z); if (r && p.vy <= 0) { const t = rampH(r, p.x, p.z); if (p.y <= t + (wasG ? .3 : 0) && p.y > t - .7 && !hitBox(p.x, t, p.z)) { p.y = t; p.g = 1; p.vy = 0; } }
+  }
+  if (wasG && !p.g && p.vy <= 0 && p.vy > -2) { for (let d = .1; d <= STEP; d += .1) if (hitBox(p.x, p.y - d, p.z)) { const q = hitBox(p.x, p.y - d, p.z); p.y = q.y1; p.g = 1; p.vy = 0; break; } }
+  if (p.g) { p.jumps = 0; if (!wasG && fall < -5) ev |= EV.LAND; } else if (wasG && p.jumps === 0) p.jumps = 1;
+  if (p.pad <= 0 && p.g && p.y < 1) for (const d of MAP.pads) if (Math.abs(p.x - d.x) < .95 && Math.abs(p.z - d.z) < .95) { p.vx = d.vx; p.vy = d.vy; p.vz = d.vz; p.g = 0; p.jumps = 1; p.pad = .5; p.dashT = 0; ev |= EV.PAD; }
+  p.x = Math.max(-MAP.W - 2, Math.min(MAP.W + 2, p.x)); p.z = Math.max(-MAP.D - 2, Math.min(MAP.D + 2, p.z)); if (p.y < -5) p.y = 0;
+  p.yaw = c.yaw; p.pitch = c.pitch; return ev;
+}
+// weapon timing; returns 1 when a shot leaves the barrel, 2 for a dry click, 4 when a reload starts, 8 on switch
+function weapon(p, c) {
+  let r = 0; const press = c.b & ~p.lb; p.cd = Math.max(0, p.cd - DT); p.bloom = Math.max(0, p.bloom - .09 * DT * (c.b & K.FIRE ? .6 : 1.6));
+  if (c.w !== p.w && c.w >= 0 && c.w < 4) { p.w = c.w; p.sw = SWITCH; p.rel = 0; p.bloom = 0; p.cd = Math.min(p.cd, .4); r |= 8; }
+  const w = WEAPONS[p.w];
+  if (p.sw > 0) p.sw -= DT;
+  else if (p.rel > 0) { p.rel -= DT; if (p.rel <= 0) { p.rel = 0; p.ammo[p.w] = w.mag; } }
+  else if (p.cd <= 0) {
+    if ((press & K.RELOAD && p.ammo[p.w] < w.mag) || p.ammo[p.w] <= 0) { p.rel = w.reload; r |= 4; if (press & K.FIRE) r |= 2; }
+    else if (w.auto ? c.b & K.FIRE : c.b & K.FIRE) { p.ammo[p.w]--; p.cd = w.cd; r |= 1; }
+  }
+  p.lb = c.b; p.seq = c.seq; return r;
+}
+const rand = s => { s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d); s = Math.imul(s ^ s >>> 12, 0x297a2d39); return ((s ^ s >>> 15) >>> 0) / 4294967296; };
+// directions of every pellet for a shot; identical on host and client because it is seeded by the command number
+function pellets(w, yaw, pitch, bloom, zoom, seed) {
+  const out = [], n = w.pellets || 1, cp = Math.cos(pitch), f = [-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp], r = [Math.cos(yaw), 0, -Math.sin(yaw)], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  const sp = (w.spread + bloom) * (zoom ? .55 : 1);
+  for (let i = 0; i < n; i++) {
+    let a = rand(seed * 31 + i * 7 + 1) * 6.2832, q = Math.sqrt(rand(seed * 17 + i * 13 + 5)) * sp; if (n > 1) { a = i * 2.39996 + rand(seed) * 6; q = Math.sqrt((i + .5) / n) * sp * (.85 + .3 * rand(seed + i)); }
+    const x = Math.cos(a) * q, y = Math.sin(a) * q, d = [f[0] + r[0] * x + u[0] * y, f[1] + r[1] * x + u[1] * y, f[2] + r[2] * x + u[2] * y], l = Math.hypot(...d); out.push([d[0] / l, d[1] / l, d[2] / l]);
+  }
+  return out;
+}
+const falloff = (w, d) => { if (!w.fall) return 1; const [a, b, m] = w.fall; return d <= a ? 1 : d >= b ? m : 1 + (m - 1) * (d - a) / (b - a); };
+
+// ---- rays
+const RH = { t: 0, nx: 0, ny: 0, nz: 0, b: null };
+function ray(ox, oy, oz, dx, dy, dz, max) { // nearest solid hit, or null
+  let T = max, hit = null, nx = 0, ny = 0, nz = 0; const ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9);
+  for (const b of MAP.solid) {
+    let a = (b.x0 - ox) * ix, c = (b.x1 - ox) * ix, lo = Math.min(a, c), hi = Math.max(a, c), ax = 0;
+    a = (b.y0 - oy) * iy; c = (b.y1 - oy) * iy; let m = Math.min(a, c); if (m > lo) { lo = m; ax = 1; } hi = Math.min(hi, Math.max(a, c)); if (hi < lo) continue;
+    a = (b.z0 - oz) * iz; c = (b.z1 - oz) * iz; m = Math.min(a, c); if (m > lo) { lo = m; ax = 2; } hi = Math.min(hi, Math.max(a, c));
+    if (hi < lo || lo < 0 || lo >= T) continue; T = lo; hit = b; nx = ax === 0 ? -Math.sign(dx) : 0; ny = ax === 1 ? -Math.sign(dy) : 0; nz = ax === 2 ? -Math.sign(dz) : 0;
+  }
+  for (const r of MAP.ramps) { // box cut by a sloped plane
+    let lo = 0, hi = T, n = null; const X = r.dir[0] === 'x', s = (r.y1 - r.y0) / (X ? r.x1 - r.x0 : r.z1 - r.z0) * (r.dir[1] === '+' ? 1 : -1), l = Math.hypot(1, s);
+    const pn = [X ? -s / l : 0, 1 / l, X ? 0 : -s / l], px = r.dir === 'x-' ? r.x1 : r.x0, pz = r.dir === 'z-' ? r.z1 : r.z0;
+    let ok = true; for (const [a, b, c, d] of [[1, 0, 0, r.x1], [-1, 0, 0, -r.x0], [0, 0, 1, r.z1], [0, 0, -1, -r.z0], [0, -1, 0, -r.y0], [pn[0], pn[1], pn[2], pn[0] * px + pn[1] * r.y0 + pn[2] * pz]]) {
+      const den = a * dx + b * dy + c * dz, dist = d - (a * ox + b * oy + c * oz); if (Math.abs(den) < 1e-9) { if (dist < 0) { ok = false; break; } continue; }
+      const t = dist / den; if (den < 0) { if (t > lo) { lo = t; n = [a, b, c]; } } else if (t < hi) hi = t; if (lo > hi) { ok = false; break; }
+    }
+    if (ok && n && lo < T) { T = lo; hit = r; [nx, ny, nz] = n; }
+  }
+  if (!hit) return null; RH.t = T; RH.nx = nx; RH.ny = ny; RH.nz = nz; RH.b = hit; return RH;
+}
+const los = (ax, ay, az, bx, by, bz) => { const x = bx - ax, y = by - ay, z = bz - az, l = Math.hypot(x, y, z) || 1; return !ray(ax, ay, az, x / l, y / l, z / l, l - .05); };
+// ray against a player standing at x,y,z: returns { t, head } or null
+function rayPlayer(ox, oy, oz, dx, dy, dz, max, x, y, z) {
+  let best = null; const hx = ox - x, hy = oy - (y + 1.6), hz = oz - z, b = hx * dx + hy * dy + hz * dz, c = hx * hx + hy * hy + hz * hz - .0676, q = b * b - c;
+  if (q > 0) { const t = -b - Math.sqrt(q); if (t > 0 && t < max) best = { t, head: 1 }; }
+  const a = dx * dx + dz * dz, B = hx * dx + hz * dz, C = hx * hx + hz * hz - .1764, Q = B * B - a * C;
+  if (Q > 0 && a > 1e-9) { const t = (-B - Math.sqrt(Q)) / a, yy = oy + dy * t; if (t > 0 && t < max && yy > y && yy < y + 1.42 && (!best || t < best.t)) best = { t, head: 0 }; }
+  return best;
+}
+root.SIM = { DT, K, EV, HW, HT, EYE, GRAV, WEAPONS, SWITCH, newPlayer, copyState, move, weapon, pellets, falloff, ray, los, rayPlayer, hitBox, blocked, onRamp, rampH, rand };
+})(typeof globalThis !== 'undefined' ? globalThis : self);
