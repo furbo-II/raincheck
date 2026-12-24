@@ -82,3 +82,6 @@ html.touch #feed{right:auto;left:calc(86px + var(--l,0px));top:calc(140px + var(
 #menu:has(#settings:not([hidden])){background:rgba(9,5,20,.84)}
 @media(max-height:480px) and (orientation:landscape){#tab{width:min(720px,calc(100vw - 24px));padding:12px 18px;box-sizing:border-box}#tab p{font-size:20px;margin-bottom:5px}#tab :is(th,td){padding:2px 8px;font-size:14px}#tab:has(#earned){display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);column-gap:24px;align-items:center}#tab:has(#earned) p:first-child{grid-column:1 / -1}#earned{margin:0}}
 #cine{transition:opacity .3s}#hud:has(~#tab:not([hidden])) #cine.podium{opacity:0}
+/* thin display text stays readable on bright floors */
+#zstate,#dash span,#nade span,#wname,#arms div,#call span{color:#fff;text-shadow:0 0 4px rgba(8,4,20,.95),0 1px 3px rgba(8,4,20,.95),0 0 12px rgba(8,4,20,.7)}#dash.on span{color:#9beeff}#nade.on span{color:#ffb9cf}#dash:not(.on) span,#nade:not(.on) span{color:rgba(255,255,255,.72)}#dash,#nade,.bars i,#ammo i,#zbar{box-shadow:none}.bars i,#ammo i{background:rgba(12,6,26,.55)}
+html:not(.touch) #arms{padding:8px 12px;border-radius:6px;background:rgba(12,6,26,.52)}
