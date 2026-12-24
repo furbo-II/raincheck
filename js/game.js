@@ -34,7 +34,7 @@ const tag = (s, pts) => { const e = document.createElement('div'); e.textContent
 const feed = (a, w, b, head) => { const e = document.createElement('p'); const s = (t, c) => { const q = document.createElement('span'); q.textContent = t; if (c) q.style.color = GFX.css(c); e.append(q); }; if (a) s(name(a), col(a)); s(w ? `  ${w.toLowerCase()}${head ? ', headshot' : ''}  ` : ' ', null); if (b) s(name(b), col(b)); if (a === S.me || b === S.me) e.className = 'me'; $('feed').append(e); while ($('feed').children.length > 5) $('feed').firstChild.remove(); setTimeout(() => e.remove(), 6000); };
 const msg = m => { switch (m.k) {
   case 's': if (GAME.link) snap(m); break;
-  case 'welcome': S.me = m.id; S.o = m.o; S.left = m.left; S.state = m.state; S.zone = m.z; roster(m.ps); GAME.core.hide(); if (GAME.core.on()) { S.zone = null; GAME.core.welcome(); } else say(ZONES[m.z.i].name, S.o.teams ? 'Hold the zone with your team to score' : 'Hold the zone alone to score'); break;
+  case 'welcome': S.me = m.id; S.o = m.o; S.left = m.left; S.state = m.state; S.zone = m.z; roster(m.ps); GAME.core.hide(); if (GAME.core.on()) { S.zone = null; GAME.core.welcome(); } else say('Get to the zone', S.o.teams ? 'Hold the zone with your team to score' : 'Hold the zone alone to score'); break;
   case 'core': GAME.core.msg(m); break;
   case 'ps': roster(m.ps); break; case 'sc': S.left = m.left; roster(m.ps); break;
   case 'msg': { const e = document.createElement('p'); e.textContent = m.s; $('feed').append(e); setTimeout(() => e.remove(), 5000); break; }
