@@ -173,3 +173,8 @@ class Robot {
 }
 GFX.Robot = Robot;
 }
+// side view of a weapon as a small white picture, for the weapon row
+GFX.icon = i => {
+  const g = GFX.viewGuns()[i], a = g.getAttribute('position').array, p = g.getAttribute('aPart').array, c = document.createElement('canvas'), x = c.getContext('2d'); let z0 = 9, z1 = -9, y0 = 9, y1 = -9; const T = []; for (let k = 0; k < p.length; k += 3) { if (p[k] === 3 || p[k] === 5) continue; const t = []; for (let j = 0; j < 3; j++) { const y = a[(k + j) * 3 + 1], z = a[(k + j) * 3 + 2]; t.push(-z, y); z0 = Math.min(z0, -z); z1 = Math.max(z1, -z); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } T.push(t); }
+  const S = Math.min(236 / (z1 - z0), 92 / (y1 - y0)); c.width = 240; c.height = 96; const X = v => 120 + (v - (z0 + z1) / 2) * S, Y = v => 48 - (v - (y0 + y1) / 2) * S; x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = .7; x.beginPath(); for (const t of T) { x.moveTo(X(t[0]), Y(t[1])); x.lineTo(X(t[2]), Y(t[3])); x.lineTo(X(t[4]), Y(t[5])); x.closePath(); } x.fill(); x.stroke(); return c.toDataURL();
+};
