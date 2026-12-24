@@ -32,8 +32,8 @@ const blocked = (x, y, z) => hitBox(x, y, z) || rampBlocks(x, y, z);
 // is there anything to land on within d metres below
 const floor = (x, y, z, d) => { if (hitBox(x, y - d, z, .12, d + .05)) return true; const r = onRamp(x, z); return !!r && y > rampH(r, x, z) - .7; };
 
-const newPlayer = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, jumps: 0, dashCd: 0, dashT: 0, dx: 0, dz: 0, pad: 0, yaw: 0, pitch: 0, w: 0, want: 0, sw: 0, cd: 0, rel: 0, bloom: 0, ammo: WEAPONS.map(w => w.mag), lb: 0, seq: 0, coy: 0, jb: 0, db: 0, fb: 0 });
-const STATE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'g', 'jumps', 'dashCd', 'dashT', 'dx', 'dz', 'pad', 'w', 'want', 'sw', 'cd', 'rel', 'bloom', 'lb', 'seq', 'coy', 'jb', 'db', 'fb'];
+const newPlayer = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, jumps: 0, dashCd: 0, dashT: 0, dx: 0, dz: 0, pad: 0, yaw: 0, pitch: 0, w: 0, want: 0, sw: 0, cd: 0, rel: 0, bloom: 0, ammo: WEAPONS.map(w => w.mag), lb: 0, seq: 0, coy: 0, jb: 0, db: 0, fb: 0, load: 0 });
+const STATE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'g', 'jumps', 'dashCd', 'dashT', 'dx', 'dz', 'pad', 'w', 'want', 'sw', 'cd', 'rel', 'bloom', 'lb', 'seq', 'coy', 'jb', 'db', 'fb', 'load'];
 const copyState = (a, b) => { for (const k of STATE) a[k] = b[k]; for (let i = 0; i < 4; i++) a.ammo[i] = b.ammo[i]; return a; };
 
 // an analog stick packed into 10 bits: 4 for how far, 6 for where. x is right, y is forward
@@ -46,11 +46,11 @@ function move(p, c) {
   let ev = 0; const b = c.b, press = b & ~p.lb, sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
   let f = (b & K.F ? 1 : 0) - (b & K.B ? 1 : 0), s = (b & K.R ? 1 : 0) - (b & K.L ? 1 : 0);
   const l = Math.hypot(f, s) || 1; f /= l; s /= l; let amt = 1; if (c.m) { const a = (c.m & 63) * Math.PI / 32; amt = (c.m >> 6) / 15; f = Math.cos(a); s = Math.sin(a); } const wx = -sy * f + cy * s, wz = -cy * f - sy * s, moving = f || s;
-  const max = 7.6 * amt * (b & K.ZOOM ? .62 : 1) * (p.w === 2 || p.w === 3 ? .95 : 1);
+  const max = 7.6 * amt * (b & K.ZOOM ? .62 : 1) * (p.w === 2 || p.w === 3 ? .95 : 1) * (p.load ? .88 : 1); // load: carrying the core
   p.dashCd = Math.max(0, p.dashCd - DT); p.pad = Math.max(0, p.pad - DT); p.coy = p.g ? COYOTE : Math.max(0, p.coy - DT); p.jb = press & K.JUMP ? BUFFER : Math.max(0, p.jb - DT); p.db = press & K.DASH ? BUFFER : Math.max(0, p.db - DT);
   if (p.g && !(p.dashT > 0)) { const v = Math.hypot(p.vx, p.vz); if (v > 0) { const n = Math.max(0, v - Math.max(v, 3) * 9.5 * DT) / v; p.vx *= n; p.vz *= n; } }
   if (moving) { const add = max - (p.vx * wx + p.vz * wz); if (add > 0) { const a = Math.min(add, (p.g ? 95 : 26) * DT); p.vx += wx * a; p.vz += wz * a; } }
-  if (p.db > 0 && p.dashCd <= 0) { p.db = 0; p.dashCd = 2.2; p.dashT = .15; if (moving) { p.dx = wx; p.dz = wz; } else { p.dx = -sy; p.dz = -cy; } ev |= EV.DASH; if (p.vy < 0) p.vy = 0; }
+  if (p.db > 0 && p.dashCd <= 0 && !p.load) { p.db = 0; p.dashCd = 2.2; p.dashT = .15; if (moving) { p.dx = wx; p.dz = wz; } else { p.dx = -sy; p.dz = -cy; } ev |= EV.DASH; if (p.vy < 0) p.vy = 0; }
   if (p.dashT > 0) { p.dashT -= DT; p.vx = p.dx * 19; p.vz = p.dz * 19; if (p.dashT <= 0) { p.vx = p.dx * 9; p.vz = p.dz * 9; } }
   if (p.jb > 0) { if (p.g || p.coy > 0) { p.vy = 8.3; p.g = p.coy = p.jb = 0; p.jumps = 1; ev |= EV.JUMP; } else if (press & K.JUMP && p.jumps < 2) { p.vy = 7.9; p.jumps = 2; p.jb = 0; ev |= EV.DJUMP; } }
   const wasG = p.g; p.vy -= GRAV * DT * (p.dashT > 0 ? .3 : 1); if (p.vy < -32) p.vy = -32;
