@@ -12,10 +12,10 @@ const U = GFX.U = {
   uSheet: { value: null }, uFlash: { value: 0 }, uZone: { value: new THREE.Vector4(0, 0, 0, 0) }, uZoneC: { value: V3() }, uZoneY: { value: new THREE.Vector2(-9, 9) },
   // sky: horizon, zenith, two glows near the horizon, clouds. uMist hides the depths below a rooftop map
   uSky: { value: Array.from({ length: 5 }, () => V3()) }, uSun: { value: new THREE.Vector4(0, 1, 0, 0) }, uSunC: { value: V3() }, uMist: { value: 0 },
-  uBr: { value: Array.from({ length: 32 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uOff: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uOffN: { value: 0 }
+  uBr: { value: Array.from({ length: 56 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uOff: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uOffN: { value: 0 }
 };
 const COMMON = `
-uniform float uTime,uFlip,uFlash; uniform vec3 uCam; uniform vec4 uDL[${NDL}]; uniform vec3 uDC[${NDL}]; uniform int uNL; uniform vec3 uSky[5],uSunC; uniform vec4 uSun; uniform float uMist; uniform vec4 uBr[32];
+uniform float uTime,uFlip,uFlash; uniform vec3 uCam; uniform vec4 uDL[${NDL}]; uniform vec3 uDC[${NDL}]; uniform int uNL; uniform vec3 uSky[5],uSunC; uniform vec4 uSun; uniform float uMist; uniform vec4 uBr[56];
 // how broken a thing is, 0 whole to 1 gone. i is its number plus one, 0 for things that cannot break
 float brk(float i){ int k=int(i+.5)-1; return k<0?0.:uBr[k/4][k%4]; }
 float h21(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
@@ -31,7 +31,7 @@ vec3 fogIt(vec3 c, vec3 w){ vec3 d=w-uCam; float l=length(d); d/=max(l,.001); fl
 `;
 GFX.mat = {};
 const mk = (name, vs, fs, o = {}, extra = {}) => GFX.mat[name] = new THREE.ShaderMaterial({ uniforms: Object.assign({}, U, extra), vertexShader: COMMON + vs, fragmentShader: COMMON + fs, ...o });
-GFX.mk = mk; GFX.COMMON = COMMON; GFX.broken = new Float32Array(128); GFX.setBroken = (i, v) => { if (GFX.broken[i] !== v) { GFX.broken[i] = v; U.uBr.value[i >> 2].setComponent(i & 3, v); } }; GFX.lit = l => l.brk >= 0 ? 1 - GFX.broken[l.brk] : 1;
+GFX.mk = mk; GFX.COMMON = COMMON; GFX.broken = new Float32Array(224); GFX.setBroken = (i, v) => { if (GFX.broken[i] !== v) { GFX.broken[i] = v; U.uBr.value[i >> 2].setComponent(i & 3, v); } }; GFX.lit = l => l.brk >= 0 ? 1 - GFX.broken[l.brk] : 1;
 
 // ---------- city surfaces
 mk('city', `attribute vec3 aT; attribute vec3 aM; attribute vec2 aU,aL; varying vec3 vW,vN,vT; varying vec2 vU,vL; flat varying vec3 vM; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normal; vT=aT; vU=aU; vL=aL; vM=aM; gl_Position=projectionMatrix*viewMatrix*w; if(uFlip<0.&&aM.x>3.5&&aM.x<4.5) gl_Position=vec4(2.,2.,2.,1.); }`, // the ground is left out of its own reflection here; a discard would cost phones their hidden-surface removal
@@ -234,6 +234,6 @@ GFX.frame = () => {
   if (GFX.q.refl && c.position.y < 14) { // draw the city upside down, then let the wet road show it
     U.uFlip.value = -1; U.uReflOn.value = 0; U.uRefl.value = null; GFX.world.scale.y = -1; GFX.world.updateMatrixWorld(true); GFX.rain.visible = GFX.low.visible = false; for (const q of GFX.dry) q.visible = false; r.setRenderTarget(GFX.refl); r.clear(); r.render(GFX.scene, c); GFX.world.scale.y = 1; GFX.world.updateMatrixWorld(true); U.uFlip.value = 1; U.uRefl.value = GFX.refl.texture; U.uReflOn.value = 1;
   } else U.uReflOn.value = 0;
-  GFX.low.visible = true; for (const q of GFX.dry) q.visible = true; GFX.rain.visible = GFX.q.rain > 0 && MAP.rain !== false; r.setRenderTarget(GFX.post.a); r.clear(); r.render(GFX.scene, c); if (GFX.vscene.visible) { r.clearDepth(); GFX.vcam.updateProjectionMatrix(); r.render(GFX.vscene, GFX.vcam); } GFX.post.finish();
+  GFX.low.visible = true; for (const q of GFX.dry) q.visible = !GFX.q.bare; GFX.rain.visible = GFX.q.rain > 0 && MAP.rain !== false; r.setRenderTarget(GFX.post.a); r.clear(); r.render(GFX.scene, c); if (GFX.vscene.visible) { r.clearDepth(); GFX.vcam.updateProjectionMatrix(); r.render(GFX.vscene, GFX.vcam); } GFX.post.finish();
 };
 }
