@@ -1,5 +1,5 @@
 // Checks the timing allowances and the analog stick. Prints what fails.
-for (const f of ['map', 'breaks', 'sim']) require('../public/shared/' + f + '.js'); const { K, DT } = SIM, S = MAP.spawns[0]; let bad = 0; const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', n); if (!v) bad++; };
+require('./load.js'); const { K, DT } = SIM, S = MAP.spawns[0]; let bad = 0; const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', n); if (!v) bad++; };
 const P = o => Object.assign(SIM.newPlayer(), { x: S.x, y: S.y || 0, z: S.z, g: 1 }, o), run = (p, n, f) => { let e = 0; for (let i = 0; i < n; i++) { const c = { b: 0, m: 0, yaw: 0, pitch: 0, w: 0, seq: i + 1, ...f(i, p) }; e |= SIM.move(p, c); p.fired = (p.fired || 0) + (SIM.weapon(p, c) & 1); } return e; };
 let z0 = 0, p = P(); run(p, 5, () => ({})); p.y += .001; p.g = 0; p.jumps = 1; p.coy = .06; ok('jump just after leaving an edge keeps the second jump', run(p, 1, () => ({ b: K.JUMP })) & 1 && p.jumps === 1);
 p = P(); let j = 0; const up = run(p, 90, (i, q) => { if (i === 1) return { b: K.JUMP }; if (i === 20) return { b: K.JUMP }; if (!j && q.jumps === 2 && q.vy < -9 && SIM.hitBox(q.x, q.y - .8, q.z)) { j = i; return { b: K.JUMP }; } return {}; }); ok('jump pressed just before landing still jumps', j > 0 && p.y > .05 || p.vy > 0);

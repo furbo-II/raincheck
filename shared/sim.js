@@ -16,7 +16,7 @@ const SWITCH = .32;
 
 // ---- broad phase
 const CELL = 4, GX = 24, GZ = 20, OX = -48, OZ = -40, grid = Array.from({ length: GX * GZ }, () => []);
-MAP.solid.forEach(b => { for (let i = Math.max(0, Math.floor((b.x0 - .5 - OX) / CELL)); i <= Math.min(GX - 1, Math.floor((b.x1 + .5 - OX) / CELL)); i++) for (let k = Math.max(0, Math.floor((b.z0 - .5 - OZ) / CELL)); k <= Math.min(GZ - 1, Math.floor((b.z1 + .5 - OZ) / CELL)); k++) grid[k * GX + i].push(b); });
+const remap = () => { for (const c of grid) c.length = 0; MAP.solid.forEach(b => { for (let i = Math.max(0, Math.floor((b.x0 - .5 - OX) / CELL)); i <= Math.min(GX - 1, Math.floor((b.x1 + .5 - OX) / CELL)); i++) for (let k = Math.max(0, Math.floor((b.z0 - .5 - OZ) / CELL)); k <= Math.min(GZ - 1, Math.floor((b.z1 + .5 - OZ) / CELL)); k++) grid[k * GX + i].push(b); }); }; remap(); // again after every change to the map
 const EMPTY = [];
 const near = (x, z) => { const i = Math.floor((x - OX) / CELL), k = Math.floor((z - OZ) / CELL); return i < 0 || k < 0 || i >= GX || k >= GZ ? EMPTY : grid[k * GX + i]; };
 const E = 1e-4;
@@ -65,8 +65,8 @@ function move(p, c) {
   }
   if (wasG && !p.g && p.vy <= 0 && p.vy > -2) { for (let d = .1; d <= STEP; d += .1) if (hitBox(p.x, p.y - d, p.z)) { const q = hitBox(p.x, p.y - d, p.z); p.y = q.y1; p.g = 1; p.vy = 0; break; } }
   if (p.g) { p.jumps = 0; if (!wasG && fall < -5) ev |= EV.LAND; } else if (wasG && p.jumps === 0) p.jumps = 1;
-  if (p.pad <= 0 && p.g && p.y < 1) for (const d of MAP.pads) if (Math.abs(p.x - d.x) < .95 && Math.abs(p.z - d.z) < .95) { p.vx = d.vx; p.vy = d.vy; p.vz = d.vz; p.g = 0; p.jumps = 1; p.coy = 0; p.pad = .5; p.dashT = 0; ev |= EV.PAD; }
-  p.x = Math.max(-MAP.W - 2, Math.min(MAP.W + 2, p.x)); p.z = Math.max(-MAP.D - 2, Math.min(MAP.D + 2, p.z)); if (p.y < -5) p.y = 0;
+  if (p.pad <= 0 && p.g) for (const d of MAP.pads) if (Math.abs(p.y - (d.y || 0)) < 1 && Math.abs(p.x - d.x) < .95 && Math.abs(p.z - d.z) < .95) { p.vx = d.vx; p.vy = d.vy; p.vz = d.vz; p.g = 0; p.jumps = 1; p.coy = 0; p.pad = .5; p.dashT = 0; ev |= EV.PAD; }
+  p.x = Math.max(-MAP.W - 2, Math.min(MAP.W + 2, p.x)); p.z = Math.max(-MAP.D - 2, Math.min(MAP.D + 2, p.z)); if (p.y < -5 && !MAP.pit) p.y = 0;
   p.yaw = c.yaw; p.pitch = c.pitch; return ev;
 }
 // weapon timing; returns 1 when a shot leaves the barrel, 2 for a dry click, 4 when a reload starts, 8 on switch
@@ -125,5 +125,5 @@ function rayPlayer(ox, oy, oz, dx, dy, dz, max, x, y, z) {
   if (Q > 0 && a > 1e-9) { const t = (-B - Math.sqrt(Q)) / a, yy = oy + dy * t; if (t > 0 && t < max && yy > y && yy < y + 1.42 && (!best || t < best.t)) best = { t, head: 0 }; }
   return best;
 }
-root.SIM = { STATE, stick, DT, K, EV, HW, HT, EYE, GRAV, WEAPONS, SWITCH, newPlayer, copyState, move, weapon, pellets, falloff, ray, los, rayPlayer, hitBox, blocked, onRamp, rampH, rand };
+root.SIM = { remap, STATE, stick, DT, K, EV, HW, HT, EYE, GRAV, WEAPONS, SWITCH, newPlayer, copyState, move, weapon, pellets, falloff, ray, los, rayPlayer, hitBox, blocked, onRamp, rampH, rand };
 })(typeof globalThis !== 'undefined' ? globalThis : self);

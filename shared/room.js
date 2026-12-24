@@ -13,7 +13,7 @@ const ZONES = [
   { name: 'North bridge', x0: -14, z0: -14.2, x1: 14, z1: -8, y0: -.5, y1: 7.5 }
 ];
 const ZTIME = 45, NEXT = 10, inZone = (z, p) => p.x > z.x0 && p.x < z.x1 && p.z > z.z0 && p.z < z.z1 && p.y > z.y0 && p.y < z.y1;
-for (const z of ZONES) z.nodes = NAV.reach.filter(n => inZone(z, n) && n.x > z.x0 + .8 && n.x < z.x1 - .8 && n.z > z.z0 + .8 && n.z < z.z1 - .8);
+const zoneNodes = () => { for (const z of ZONES) z.nodes ??= NAV.reach.filter(n => inZone(z, n) && n.x > z.x0 + .8 && n.x < z.x1 - .8 && n.z > z.z0 + .8 && n.z < z.z1 - .8); }; zoneNodes();
 const NAMES = ['Vex', 'Moth', 'Kilo', 'Juno', 'Rook', 'Static', 'Ember', 'Nyx', 'Ghost', 'Pixel', 'Echo', 'Sable'];
 const PICK = { health: 14, shield: 22, over: 50 };
 const HEAL = [5, 14]; // seconds without damage before repair starts, points a second
@@ -25,7 +25,7 @@ const wrap = a => { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a +=
 const face = (s, z) => { const w = NAV.path(NAV.nearest(s.x, s.y, s.z), z.nodes[z.nodes.length >> 1]); let t = null; for (const e of (w || []).slice(2, 14)) { if (!SIM.los(s.x, s.y + EYE, s.z, e.n.x, e.n.y + 1.2, e.n.z)) break; t = e.n; } return t ? Math.atan2(-(t.x - s.x), -(t.z - s.z)) : s.a; };
 class Room {
   constructor(send, o = {}) {
-    this.send = send; this.o = { max: 8, bots: true, diff: 1, teams: false, goal: 150, time: 420, ...o };
+    this.send = send; this.o = { max: 8, bots: true, diff: 1, teams: false, goal: 150, time: 420, ...o, map: MAP.id };
     this.pl = new Map(); this.nid = 1; this.t = 0; this.tick = 0; this.acc = 0; this.proj = []; this.pid = 1; this.fresh(); this.fill();
   }
   fresh() {
@@ -224,5 +224,5 @@ class Room {
     return { seq: ++b.seq, b: keys, yaw: b.yaw, pitch: b.pitch, w: b.w, t: 0 };
   }
 }
-root.Room = Room; root.ZONES = ZONES; root.inZone = inZone;
+root.Room = Room; root.ZONES = ZONES; root.inZone = inZone; root.zoneNodes = zoneNodes;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

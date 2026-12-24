@@ -17,19 +17,19 @@ const MODEL = {
 const PVS = `attribute vec3 aCol,aC; attribute float aGlow,aPart; varying vec3 vW,vN,vC,vO; varying float vG; void main(){ float k=brk(aPart); vec3 p=mix(position,aC,k); vec4 w=modelMatrix*vec4(p,1.); vO=position-aC; vW=vec3(w.x,w.y*uFlip,w.z); vN=normalize(mat3(modelMatrix)*normal); vN.y*=uFlip; vC=aCol; vG=aGlow; gl_Position=k>.98?vec4(0.,0.,-9.,1.):projectionMatrix*viewMatrix*w; }`;
 const PFS = `varying vec3 vW,vN,vC,vO; varying float vG; uniform samplerCube uEnv; uniform float uEnvOn; void main(){ vec3 n=normalize(vN),v=normalize(uCam-vW); vec3 c; if(vG<.5){ vec3 a=abs(n); vec2 q=a.y>.6?vO.xz:a.x>a.z?vO.zy:vO.xy; float gr=vn(q*9.+vC.r*50.)*.6+vn(q*34.)*.4; float wear=smoothstep(.60,.78,vn(q*vec2(16.,5.)+4.))*smoothstep(.45,.7,gr); vec3 al=vC*(.62+.62*gr); al=mix(al,vec3(dot(vC,vec3(.45)))*1.5,wear*.65); al*=mix(1.,.55,smoothstep(.35,-.05,vO.y+.55)); float fr=pow(1.-max(0.,dot(n,v)),4.); c=al; if(uEnvOn>.5) c+=textureLod(uEnv,reflect(-v,n),mix(2.2,4.4,gr)).rgb*(.035+.4*fr)*(.4+wear); c+=dyn(vW,n)*vC*2.4; } else c=vC*vG; gl_FragColor=vec4(fogIt(c,vW),1.); }`;
 GFX.props = W => {
-  GFX.mk('prop', PVS, PFS);
+  if (!GFX.mat.wreck) GFX.mk('wreck', PVS, PFS);
   // panes: mostly reflection, bright cut edges, water running down
-  GFX.mk('pane', `attribute vec2 aU,aL; attribute float aPart; varying vec2 vU,vL; varying vec3 vW,vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); vU=aU; vL=aL; vW=vec3(w.x,w.y*uFlip,w.z); vN=normal; gl_Position=brk(aPart)>.5?vec4(0.,0.,-9.,1.):projectionMatrix*viewMatrix*w; }`,
+  if (!GFX.mat.pane) GFX.mk('pane', `attribute vec2 aU,aL; attribute float aPart; varying vec2 vU,vL; varying vec3 vW,vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); vU=aU; vL=aL; vW=vec3(w.x,w.y*uFlip,w.z); vN=normal; gl_Position=brk(aPart)>.5?vec4(0.,0.,-9.,1.):projectionMatrix*viewMatrix*w; }`,
     `varying vec2 vU,vL; varying vec3 vW,vN; uniform samplerCube uEnv; uniform float uEnvOn; void main(){ vec3 v=normalize(uCam-vW),n=normalize(vN); if(dot(n,v)<0.) n=-n; float run=vn(vec2(vU.x*22.,vU.y*2.2+uTime*.35)),dr=smoothstep(.72,.9,run); n=normalize(n+vec3(dr*.12,0.,dr*.12)); float fr=.05+.95*pow(1.-max(0.,dot(n,v)),4.); vec3 c=uEnvOn>.5?textureLod(uEnv,reflect(-v,n),1.2).rgb*(fr*.9+.05+dr*.12):vec3(.02); vec2 e=min(vU,vL-vU); float ed=smoothstep(.035,.0,min(e.x,e.y)); c+=vec3(.18,.42,.48)*ed*.7+vec3(.006,.014,.016); float st=smoothstep(.02,.0,abs(fract((vU.x+vU.y)*.42)-.5)-.10); c+=vec3(.02,.03,.035)*st; float a=.10+fr*.30+ed*.35; gl_FragColor=vec4(fogIt(c,vW),a); }`,
     { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
-  const old = GFX.propMeshes || []; for (const m of old) { W.remove(m); m.geometry.dispose(); } const list = GFX.propMeshes = [], add = (g, m, o) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = o; W.add(q); list.push(q); };
+  const add = (g, m, o) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = o; W.add(q); };
   const b = new GFX.Build(), ctr = [], ads = [], pp = [], pu = [], pl = [], pn = [], pi = [];
   for (const it of MAP.brk) { if (!MODEL[it.k]) continue; const s0 = b.p.length / 3; b.part = it.id + 1; b.push(it.x, it.y0, it.z, 0, it.k === 'glass' || it.k === 'barrel' ? 0 : it.r ? Math.PI / 2 : 0, 0, it.s || 1); if (it.k === 'glass') b.part = 0; MODEL[it.k](b, it); b.pop(); lit(b, s0, it.x, it.y0 + 1, it.z, 1.15); for (let i = s0; i < b.p.length / 3; i++) ctr.push(it.x, it.y0 + .02, it.z);
     if (it.k === 'board') for (const s of [1, -1]) ads.push({ x: it.x + (it.r ? s * .07 : 0), y: it.y0 + 1.28, z: it.z + (it.r ? 0 : s * .07), face: it.r ? (s > 0 ? 'e' : 'w') : s > 0 ? 's' : 'n', w: 1.72, h: 1.86, cell: it.cell, col: it.col, brk: it.id });
     if (it.k === 'glass') { const X = it.x1 - it.x0, Z = it.z1 - it.z0, a = X > Z, L = Math.max(X, Z), H = it.y1 - it.y0, lo = it.free ? .1 : 0; for (const [s, h] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { pp.push(a ? it.x0 + s * X : it.x, it.y0 + lo + h * (H - lo), a ? it.z : it.z0 + s * Z); pn.push(a ? 0 : 1, 0, a ? 1 : 0); pu.push(s * L, h * (H - lo)); pl.push(L, H - lo); pi.push(it.id + 1); } } }
-  const g = b.geo(); g.setAttribute('aC', new THREE.Float32BufferAttribute(ctr, 3)); add(g, GFX.mat.prop, 1); if (ads.length) add(GFX.signGeo(ads, -1), GFX.mat.sign, 1);
+  const g = b.geo(); g.setAttribute('aC', new THREE.Float32BufferAttribute(ctr, 3)); add(g, GFX.mat.wreck, 1); if (ads.length) add(GFX.signGeo(ads, -1), GFX.mat.sign, 1);
   const p = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', pp, 3], ['normal', pn, 3], ['aU', pu, 2], ['aL', pl, 2], ['aPart', pi, 1]]) p.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); add(p, GFX.mat.pane, 7);
-  if (!GFX.debris) { makeDebris(W); makeShade(W); }
+  if (!GFX.debris) { makeDebris(GFX.world); makeShade(GFX.world); }
 };
 
 // ---------- soft dark patches where things touch the ground
@@ -88,7 +88,7 @@ WRECK.reset = () => { st = null; first = true; bits = []; seenAt = []; for (cons
 WRECK.snap = (a, local) => {
   if (!a || a.length !== MAP.brkBytes) return; st ??= new Uint8Array(MAP.brk.length); const t = GAME.s.t;
   for (const b of MAP.brk) { const s = a[b.id >> 2] >> (b.id & 3) * 2 & 3; if (s === st[b.id]) continue; st[b.id] = s; if (!local) BREAKS.set(b.id, s); if (first) { GFX.setBroken(b.id, s === 2 ? 1 : 0); seenAt[b.id] = -99; continue; }
-    seenAt[b.id] = t; if (s === 2) { GFX.setBroken(b.id, 1); CHUNK[b.k](b); } else if (s === 1) { if (b.k === 'car') SND.play('burn', [b.x, b.y, b.z], 1.5); } else { if (b.box) { GAME.fx.ring(b.x, b.y0 + .2, b.z, [.3, .8, 1]); } } }
+    seenAt[b.id] = t; if (s === 2) { GFX.setBroken(b.id, 1); CHUNK[b.k](b); if (t > 2 && Math.hypot(b.x - GAME.s.P.x, b.z - GAME.s.P.z) < 25) GAME.s.brokeOne = 1; } else if (s === 1) { if (b.k === 'car') SND.play('burn', [b.x, b.y, b.z], 1.5); } else { if (b.box) { GAME.fx.ring(b.x, b.y0 + .2, b.z, [.3, .8, 1]); } } }
   first = false;
 };
 const burn = (x, y, z, w, d, k, smoky) => { const S = GAME.s; if (Math.random() < k) S.parts.push({ x: x + rnd(-w, w), y: y + rnd(0, .3), z: z + rnd(-d, d), vx: rnd(-.3, .3), vy: rnd(1.4, 3), vz: rnd(-.3, .3), l: rnd(.35, .7), L: .65, s: rnd(.25, .5), gr: -.35, c: Math.random() < .3 ? [1, .7, .25] : FIRE, g: -1, k: 4, i: 2.4, solid: .1, r: rnd(0, 6) }); if (Math.random() < k * smoky) S.parts.push({ x: x + rnd(-w, w), y: y + .8, z: z + rnd(-d, d), vx: rnd(.1, .5), vy: rnd(1.2, 2.2), vz: rnd(-.2, .2), l: rnd(1.2, 2.2), L: 2, s: .4, gr: .7, c: [.03, .028, .03], g: 0, k: 1, i: 1, solid: .55, r: rnd(0, 6) }); };

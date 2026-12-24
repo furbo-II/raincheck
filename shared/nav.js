@@ -1,15 +1,17 @@
 'use strict';
 // Bot navigation: a 1 m grid of standable spots with links for walking, jumping, dropping and jump pads.
 (root => {
-const { MAP, SIM } = root, W = MAP.W + 1, D = MAP.D + 1, NX = W * 2, NZ = D * 2;
+const { MAP, SIM } = root;
+const make = () => {
+const TOP = MAP.top || 6, LOW = MAP.pit || 0, W = MAP.W + 1, D = MAP.D + 1, NX = W * 2, NZ = D * 2;
 const nodes = [], cols = Array.from({ length: NX * NZ }, () => []);
 const px = i => i - W + .5, pz = k => k - D + .5;
 for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
-  const x = px(i), z = pz(k), hs = new Set([0]); for (const b of MAP.solid) if (!b.dyn && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3 && b.y1 < 6 && b.y1 > 0) hs.add(+b.y1.toFixed(3));
+  const x = px(i), z = pz(k), hs = new Set(MAP.pit ? [] : [0]); for (const b of MAP.solid) if (!b.dyn && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3 && b.y1 < TOP && b.y1 > LOW) hs.add(+b.y1.toFixed(3));
   const r = SIM.onRamp(x, z); if (r) hs.add(+SIM.rampH(r, x, z).toFixed(3));
   for (const y of [...hs].sort((a, b) => a - b)) {
     if (SIM.hitBox(x, y + .02, z, .3)) continue; if (r && y < SIM.rampH(r, x, z) - .05) continue;
-    const sup = y < .01 || (r && Math.abs(SIM.rampH(r, x, z) - y) < .05) || SIM.hitBox(x, y - .1, z, .12, .05); if (!sup) continue;
+    const sup = y < .01 && !MAP.pit || (r && Math.abs(SIM.rampH(r, x, z) - y) < .05) || SIM.hitBox(x, y - .1, z, .12, .05); if (!sup) continue;
     const n = { i: nodes.length, x, y, z, l: [], g: 0, f: 0, p: null, v: 0, c: 0 }; nodes.push(n); cols[k * NX + i].push(n);
   }
 }
@@ -29,12 +31,12 @@ for (const a of nodes) {
 const nearest = (x, y, z) => { let best = null, bd = 1e9; const i = Math.floor(x + W), k = Math.floor(z + D); for (let r = 0; r < 4 && !best; r++) for (let dk = -r; dk <= r; dk++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dk)) !== r) continue; const c = cols[(k + dk) * NX + i + di]; if (i + di < 0 || i + di >= NX || !c) continue; for (const n of c) { const d = Math.hypot(n.x - x, n.z - z) + Math.abs(n.y - y) * 2.5; if (d < bd) { bd = d; best = n; } } } return best; };
 // where each pad lands, found by flying it
 for (const d of MAP.pads) {
-  const p = SIM.newPlayer(); p.x = d.x; p.z = d.z; let t = 0, fly = 0; for (; t < 240; t++) { SIM.move(p, { b: 0, yaw: 0, pitch: 0, w: 0 }); if (!p.g) fly = 1; else if (fly) break; }
-  const a = nearest(d.x, 0, d.z), b = nearest(p.x, p.y, p.z); d.land = { x: p.x, y: p.y, z: p.z }; if (a && b && a !== b) { a.pad = b; a.l.push([b, 4, 3]); }
+  const p = SIM.newPlayer(); p.x = d.x; p.y = d.y || 0; p.z = d.z; let t = 0, fly = 0; for (; t < 240; t++) { SIM.move(p, { b: 0, yaw: 0, pitch: 0, w: 0 }); if (!p.g) fly = 1; else if (fly) break; }
+  const a = nearest(d.x, d.y || 0, d.z), b = nearest(p.x, p.y, p.z); d.land = { x: p.x, y: p.y, z: p.z }; if (a && b && a !== b) { a.pad = b; a.l.push([b, 4, 3]); }
 }
-for (const n of nodes) for (const d of MAP.pads) if (!n.pad && n.y < .1 && Math.hypot(n.x - d.x, n.z - d.z) < 1.1) n.c = 6; // walk around pads unless meaning to use them
+for (const n of nodes) for (const d of MAP.pads) if (!n.pad && Math.abs(n.y - (d.y || 0)) < .1 && Math.hypot(n.x - d.x, n.z - d.z) < 1.1) n.c = 6; // walk around pads unless meaning to use them
 // keep only what can be reached from the plaza
-const seen = new Set(), q = [nearest(4, 0, 0)]; seen.add(q[0]); while (q.length) for (const [b] of q.pop().l) if (!seen.has(b)) { seen.add(b); q.push(b); }
+const seen = new Set(), q = [nearest(...(MAP.home || [4, 0, 0]))]; seen.add(q[0]); while (q.length) for (const [b] of q.pop().l) if (!seen.has(b)) { seen.add(b); q.push(b); }
 let stamp = 0;
 function path(a, b, max = 6000) {
   if (!a || !b) return null; stamp++; const heap = [], up = n => { let i = heap.push(n) - 1; while (i) { const p = i - 1 >> 1; if (heap[p].f <= heap[i].f) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
@@ -44,5 +46,8 @@ function path(a, b, max = 6000) {
     for (const [m, c, k] of n.l) { const g = n.g + c + (k === 3 ? 0 : m.c); if (m.v !== stamp || g < m.g) { m.v = stamp; m.g = g; m.f = g + H(m); m.p = n; m.pk = k; up(m); } } }
   return null;
 }
-root.NAV = { nodes, reach: [...seen], nearest, path };
+return { nodes, reach: [...seen], nearest, path };
+};
+// NAV stays one object; its contents follow the current map
+root.NAV = { make, ...make() };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
