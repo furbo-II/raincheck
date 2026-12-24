@@ -2,7 +2,7 @@
 // One match: rules, scoring, bots, hit detection with lag compensation. Lives in the host's page (or in Node for tests).
 // Talks to the outside only through send(playerId, message), so it does not care how players are connected.
 (root => {
-const { MAP, SIM, NAV } = root, { K, DT, WEAPONS, EV, EYE } = SIM;
+const { MAP, SIM, NAV, BREAKS } = root, { K, DT, WEAPONS, EV, EYE } = SIM;
 const ZONES = [
   { name: 'Plaza', x0: -9, z0: -7, x1: 9, z1: 7, y0: -.5, y1: 3.4 },
   { name: 'Noodle bar', x0: -28, z0: -20, x1: -14, z1: -8, y0: -.5, y1: 3.9 },
@@ -30,7 +30,7 @@ class Room {
   }
   fresh() {
     this.state = 'play'; this.left = this.o.time; this.zi = Math.floor(Math.random() * ZONES.length); this.zn = this.pickZone(); this.zt = ZTIME; this.zs = 0; this.zo = 0;
-    this.picks = MAP.pickups.map((p, i) => ({ ...p, i, at: p.t === 'over' ? 20 : 0 })); this.proj = [];
+    this.picks = MAP.pickups.map((p, i) => ({ ...p, i, at: p.t === 'over' ? 20 : 0 })); this.proj = []; this.brk = MAP.brk.map(b => { BREAKS.set(b.id, 0); return { hp: b.K.hp, t: 0, by: 0 }; });
     for (const p of this.pl.values()) { p.score = p.kills = p.deaths = p.cap = p.streak = 0; }
   }
   pickZone() { let n; do n = Math.floor(Math.random() * ZONES.length); while (n === this.zi || n === this.zp); return n; }
@@ -77,7 +77,7 @@ class Room {
       if (Math.hypot(p.s.x - p.sx, p.s.z - p.sz) > 4.5) { p.sx = p.s.x; p.sz = p.s.z; p.still = 0; p.seen = 0; } else if (!inZone(ZONES[this.zi], p.s)) { p.still += DT; if (p.still > 8) { if (!p.seen && !p.bot) this.send(p.id, { k: 'seen' }); p.seen = 1; } } else p.still = 0;
       p.hist.push({ t: this.t, x: p.s.x, y: p.s.y, z: p.s.z }); if (p.hist.length > 40) p.hist.shift();
     }
-    this.stepProj(); if (this.state === 'play') this.rules();
+    this.stepProj(); this.stepBreaks(); if (this.state === 'play') this.rules();
     if (this.tick % 2 === 0) this.snap();
     if (this.tick % 30 === 0) this.all({ k: 'sc', ps: this.roster(), left: +this.left.toFixed(1) });
   }
@@ -103,6 +103,7 @@ class Room {
   }
   // ---- one player command
   cmd(p, c) {
+    if (p.s.dashT > 0) for (const b of MAP.brk) if (b.k === 'glass' && b.st < 2 && BREAKS.dist(b, p.s.x, p.s.y + .9, p.s.z) < .95) this.crack(b, 99, p.id); // a dash goes through glass
     if (this.state !== 'play') c.b &= ~K.FIRE;
     const ev = SIM.move(p.s, c), r = SIM.weapon(p.s, c); p.ack = c.seq; if (r & 1) this.fire(p, c);
     if (ev & ~EV.LAND || r & 4) this.all({ k: 'ev', id: p.id, e: ev, r: r & 4 }, p.id);
@@ -119,9 +120,10 @@ class Room {
     if (w.proj) { const d = f[0], j = { id: this.pid++, by: p.id, x: ox + d[0] * .6, y: oy + d[1] * .6 - .1, z: oz + d[2] * .6, vx: d[0] * w.proj.v, vy: d[1] * w.proj.v, vz: d[2] * w.proj.v, life: w.proj.life, over: p.over > 0 }; this.proj.push(j); this.all({ k: 'proj', j, by: p.id }); s.bloom = 0; return; }
     const t = p.bot ? this.t : Math.max(this.t - .4, Math.min(this.t, c.t || this.t)), hit = new Map();
     for (const d of f) {
-      const wh = SIM.ray(ox, oy, oz, ...d, w.range), max = wh ? wh.t : w.range; const hs = [];
+      const wh = SIM.ray(ox, oy, oz, ...d, w.range, 1), max = wh ? wh.t : w.range, dm = w.dmg * SIM.falloff(w, max) * (p.over > 0 ? 2 : 1); let stop = max; const hs = [], wb = wh && wh.b.brk;
       for (const q of this.pl.values()) if (q.hp > 0 && this.foe(p, q)) { const P = this.posAt(q, t), h = SIM.rayPlayer(ox, oy, oz, ...d, max, P.x, P.y, P.z); if (h) hs.push([h, q]); }
-      hs.sort((a, b) => a[0].t - b[0].t); for (const [h, q] of w.pierce ? hs : hs.slice(0, 1)) { const m = hit.get(q) || { d: 0, head: 0 }; m.d += w.dmg * (h.head ? w.head : 1) * SIM.falloff(w, h.t); m.head |= h.head; hit.set(q, m); }
+      hs.sort((a, b) => a[0].t - b[0].t); if (hs.length && !w.pierce) stop = hs[0][0].t; for (const b of BREAKS.along(ox, oy, oz, ...d, stop)) this.crack(b, dm, p.id); if (wb && stop === max) this.crack(wb, dm, p.id);
+      for (const [h, q] of w.pierce ? hs : hs.slice(0, 1)) { const m = hit.get(q) || { d: 0, head: 0 }; m.d += w.dmg * (h.head ? w.head : 1) * SIM.falloff(w, h.t); m.head |= h.head; hit.set(q, m); }
     }
     s.bloom = Math.min(w.bloomMax, s.bloom + w.bloom);
     for (const [q, m] of hit) this.hurt(q, p, m.d * (p.over > 0 ? 2 : 1), m.head, ox, oz, s.w, w.push);
@@ -134,11 +136,11 @@ class Room {
     if (q.hp <= 0) this.kill(q, p, w, head);
   }
   // over the edge: whoever hit them last gets the point
-  fall(q) { let by = null, t = this.t - 5; for (const [id, at] of q.dmgBy) if (at > t && this.pl.has(id)) { t = at; by = this.pl.get(id); } this.kill(q, by, -1, 0); }
+  fall(q) { let by = null, t = this.t - 5; for (const [id, at] of q.dmgBy) if (at > t && this.pl.has(id)) { t = at; by = this.pl.get(id); } this.kill(q, by, 6, 0); }
   kill(q, p, w, head) {
     q.hp = 0; q.dead = 1; q.deaths++; q.resp = 2.6; q.over = 0; const end = q.streak; q.streak = 0; let pts = 0; const tags = [];
     if (p && p !== q) {
-      p.kills++; p.streak++; pts = 5; if (q.inz) { pts += 3; tags.push('Zone clear'); } if (w < 0) tags.push('Over the edge'); if (p.over > 0) tags.push('Overdrive'); if (head) { pts++; tags.push('Headshot'); } if (this.t - p.lastK < 4) { p.multi++; pts += 2; tags.push(['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Unstoppable'][Math.min(5, p.multi)]); } else p.multi = 1; p.lastK = this.t; if (end >= 4) { pts += 3; tags.push('Streak ended'); } if (p.streak === 5) tags.push('Five in a row');
+      p.kills++; p.streak++; pts = 5; if (q.inz) { pts += 3; tags.push('Zone clear'); } if (w === 6) tags.push('Over the edge'); if (p.over > 0) tags.push('Overdrive'); if (head) { pts++; tags.push('Headshot'); } if (this.t - p.lastK < 4) { p.multi++; pts += 2; tags.push(['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Unstoppable'][Math.min(5, p.multi)]); } else p.multi = 1; p.lastK = this.t; if (end >= 4) { pts += 3; tags.push('Streak ended'); } if (p.streak === 5) tags.push('Five in a row');
       p.score += pts; if (p.hp > 0) p.hp = Math.min(100, p.hp + 20);
       for (const [id, t] of q.dmgBy) { const a = this.pl.get(id); if (a && a !== p && this.t - t < 5) { a.score += 2; if (!a.bot) this.send(a.id, { k: 'assist', id: q.id }); } }
     } else q.score = Math.max(0, q.score - 2);
@@ -150,19 +152,38 @@ class Room {
       const h = SIM.ray(j.x, j.y, j.z, ...d, len + .1); if (h) t = h.t;
       for (const q of this.pl.values()) if (q.hp > 0 && (q.id !== j.by || j.life < P.life - .3) && !(own && this.o.teams && q.team === own.team)) { const r = SIM.rayPlayer(j.x, j.y, j.z, ...d, len + .3, q.s.x, q.s.y, q.s.z); if (r && r.t < t) { t = r.t; who = q; } }
       j.life -= DT; if (t > len && j.life > 0) { j.x += j.vx * DT; j.y += j.vy * DT; j.z += j.vz * DT; continue; }
-      const k = Math.max(0, Math.min(t, len) - .12), x = j.x + d[0] * k, y = j.y + d[1] * k, z = j.z + d[2] * k; this.proj.splice(i, 1); this.all({ k: 'boom', id: j.id, x, y, z });
+      const k = Math.max(0, Math.min(t, len) - .12), x = j.x + d[0] * k, y = j.y + d[1] * k, z = j.z + d[2] * k; this.proj.splice(i, 1); this.all({ k: 'boom', id: j.id, x, y, z }); this.blast(x, y, z, { ...P, dmg: WEAPONS[3].dmg }, j.by, who, j.over, 3, .4);
+    }
+  }
+  // an explosion: players, then everything breakable near it. self is the share of damage its owner takes
+  blast(x, y, z, P, by, who, over, w, self) {
+    const own = this.pl.get(by); {
       for (const q of this.pl.values()) if (q.hp > 0) {
-        const dx = q.s.x - x, dy = q.s.y + .9 - y, dz = q.s.z - z, r = Math.hypot(dx, dy, dz), me = q.id === j.by; if (r > P.r || q !== who && !SIM.los(x, y, z, q.s.x, q.s.y + .9, q.s.z) && !SIM.los(x, y, z, q.s.x, q.s.y + 1.6, q.s.z)) continue;
+        const dx = q.s.x - x, dy = q.s.y + .9 - y, dz = q.s.z - z, r = Math.hypot(dx, dy, dz), me = q.id === by; if (r > P.r || q !== who && !SIM.los(x, y, z, q.s.x, q.s.y + .9, q.s.z) && !SIM.los(x, y, z, q.s.x, q.s.y + 1.6, q.s.z)) continue;
         const f = q === who ? 1 : 1 - Math.max(0, r - .8) / (P.r - .8) * .8; const kn = P.knock * f * (me ? 1 : .6) / (r || 1); if (me || !(own && this.o.teams && q.team === own.team)) { q.s.vx += dx * kn; q.s.vy += Math.max(dy, .3) * kn * .8; q.s.vz += dz * kn; q.s.g = 0; }
-        const dm = (WEAPONS[3].dmg * f + (q === who ? P.direct : 0)) * (j.over ? 2 : 1); if (me) this.hurt(q, q, dm * .4, 0, x, z, 3); else if (own ? this.foe(own, q) : true) this.hurt(q, own || null, dm, 0, x, z, 3);
+        const dm = (P.dmg * f + (q === who ? P.direct : 0)) * (over ? 2 : 1); if (me) this.hurt(q, q, dm * self, 0, x, z, w); else if (own ? this.foe(own, q) : true) this.hurt(q, own || null, dm, 0, x, z, w);
       }
+    }
+    for (const b of MAP.brk) { const r = BREAKS.dist(b, x, y, z); if (b.st < 2 && r < P.r) this.crack(b, P.dmg * (1.1 - r / P.r), by, 1); }
+  }
+  // ---- things that break
+  crack(b, d, by, chain) {
+    const s = this.brk[b.id]; if (b.st) return; s.hp -= d; if (s.hp > 0) return; s.by = by;
+    if (b.K.blast) { BREAKS.set(b.id, 1); s.t = b.K.fuse * (chain ? .8 + Math.random() * .8 : b.k === 'car' ? 1 : .3); } else { BREAKS.set(b.id, 2); s.t = b.K.back; }
+  }
+  stepBreaks() {
+    for (const b of MAP.brk) {
+      const s = this.brk[b.id]; if (!b.st || (s.t -= DT) > 0) continue;
+      if (b.st === 1) { BREAKS.set(b.id, 2); s.t = b.K.back; this.blast(b.x, b.y0 + .6, b.z, { ...b.K.blast, direct: 0 }, s.by, null, 0, b.k === 'car' ? 5 : 4, .7); continue; }
+      let near = 0; if (b.box) for (const p of this.pl.values()) if (p.hp > 0 && BREAKS.dist(b, p.s.x, p.s.y + .9, p.s.z) < 2.2) near = 1; if (near) { s.t = 1; continue; } // never grow back into somebody
+      BREAKS.set(b.id, 0); s.hp = b.K.hp;
     }
   }
   // ---- network snapshot
   snap() {
     const ps = [], z = this.zone(); for (const p of this.pl.values()) if (p.hp > 0) ps.push({ id: p.id, x: p.s.x, y: p.s.y, z: p.s.z, a: p.s.yaw, p: p.s.pitch, w: p.s.w, f: (p.s.g ? 1 : 0) | (p.s.rel > 0 ? 2 : 0) | (p.prot > 0 ? 4 : 0) | (p.over > 0 ? 8 : 0) | (p.s.dashT > 0 ? 16 : 0) | (p.seen ? 32 : 0) | (p.sh > 0 ? 64 : 0) });
-    let pk = 0; for (const k of this.picks) if (k.at <= 0) pk |= 1 << k.i;
-    for (const p of this.pl.values()) if (!p.bot) this.send(p.id, { k: 's', t: this.t, ps, z, pk, ack: p.ack, hp: Math.max(0, p.hp), sh: p.sh, ov: p.over, resp: p.hp > 0 ? 0 : Math.max(0, p.resp), me: p.hp > 0 ? p.s : null }, 1);
+    const bk = BREAKS.pack(); let pk = 0; for (const k of this.picks) if (k.at <= 0) pk |= 1 << k.i;
+    for (const p of this.pl.values()) if (!p.bot) this.send(p.id, { k: 's', t: this.t, ps, z, pk, bk, ack: p.ack, hp: Math.max(0, p.hp), sh: p.sh, ov: p.over, resp: p.hp > 0 ? 0 : Math.max(0, p.resp), me: p.hp > 0 ? p.s : null }, 1);
   }
   // ---- bots
   think(p) {

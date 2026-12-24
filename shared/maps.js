@@ -7,7 +7,7 @@ const { MAP, SIM } = root, MAPS = root.MAPS = [];
 const addMap = root.addMap = m => { m.id = MAPS.length; m.solid ??= m.boxes.filter(b => !b.nocol); MAPS.push(m); return m; };
 root.useMap = i => {
   const m = MAPS[i] || MAPS[0]; if (MAP.id === m.id) return false;
-  for (const k of Object.keys(MAP)) delete MAP[k]; Object.assign(MAP, m); SIM.remap();
+  for (const k of Object.keys(MAP)) delete MAP[k]; Object.assign(MAP, m); root.BREAKS?.build(); SIM.remap();
   if (root.NAV) Object.assign(root.NAV, m.nav ??= root.NAV.make());
   if (root.ZONES) { root.ZONES.splice(0, 99, ...m.zones); root.zoneNodes(); }
   if (root.FACES) Object.assign(root.FACES, m.faces ??= root.FACES.make());

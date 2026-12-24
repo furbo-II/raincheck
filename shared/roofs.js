@@ -69,7 +69,7 @@ ramp(-4, -15, -1, -8, LOW, 0, 'z-'); ramp(-21, 4, -13, 6.6, LOW, 0, 'x-');
 for (const [x, z, X, Z] of [[-21.5, 12.5, -18, 12.5], [-14, 16.5, -9.5, 16.5]]) leaps.push([x, z, X, Z], [-x, -z, -X, -Z]);
 
 // ---- lights and signs
-lamp(-30.5, UP - .45, 9, 4, .4, CYAN, 18, ORG); lamp(-31, UP - .45, -20.4, .4, 4, VIO, 18); lamp(-7.5, UP - .45, -24.6, 6, .35, GRN, 8, CYAN); lamp(-4.4, UP - .45, -19.6, .35, 2.4, WARM, 16);
+lamp(-30.5, UP - .45, 9, 4, .4, CYAN, 18, ORG); lamp(-31, UP - .45, -20.4, .4, 4, VIO, 8); lamp(-7.5, UP - .45, -24.6, 6, .35, GRN, 8, CYAN); lamp(-4.4, UP - .45, -19.6, .35, 2.4, WARM, 16);
 for (const [x, z] of [[-9.8, 0], [-4, -6], [-4, 5]]) lamp(x === -9.8 ? -6.6 : x, -.65, z, x === -9.8 ? .4 : 3, x === -9.8 ? 6 : .4, WARM, 18, ICE);
 for (const [x, z, c] of [[-22.2, -13, ICE], [-33.6, 3.4, ICE], [-12.6, -17.2 - 9, WARM], [9, -16.2, WARM]]) { at(x, 0, z, .24, 5, .24, M.trim, [.14, .15, .19]); lamps.push({ x, y: 5, z, w: 1.4, d: 1.4, col: c, pow: 20, post: 1 }, { x: -x, y: 5, z: -z, w: 1.4, d: 1.4, col: c, pow: 20, post: 1 }); }
 sign(-26.74, 3.4, 9.3, 'e', 3, .8, 10, CYAN, 9, ORG); sign(-27.74, 3.35, -20.9, 'e', 2.4, .7, 6, VIO, 8); sign(-8, 3.4, -17.74, 's', 3.4, .8, 15, GRN, 9, CYAN); sign(7.4, 1.8, -18.56, 's', 2.4, 2.4, 8, PINK, 7);
@@ -79,6 +79,14 @@ pick('health', -29, 0, 11.6); pick('health', -7.5, 0, -19.8); pick('health', -11
 for (const s of [[-33.4, 0, -4, -1.57], [-33, 0, 2.6, -1.57], [-23, 0, -13, -2.2], [-30.6, 0, -13.6, -2], [-28.6, 0, 7, -1.57], [-30, 0, -21.6, -2.6], [-22.4, 0, 3.2, -1.2], [-12.6, 0, -24.4, -2.6], [-1, 0, -22, 3.1], [9, 0, -22.6, 2.4], [-32.6, UP, 11.6, -1], [2.6, 0, -16.4, 3.1]]) spawn(...s);
 vents.push([-31.8, .02, -1.6], [31.8, .02, 1.6], [4.6, .02, -21.6], [-4.6, .02, 21.6], [-16, 1.22, 15.6], [16, 1.22, -15.6]);
 cables.push([-30, 14, -16, 18, 6], [30, -14, 16, -18, 6], [-3, -26, -14, -33, 9], [3, 26, 14, 33, 9]);
+
+// ---- things that break
+const breakables = [], brk = (k, x, z, y = 0, o = {}) => breakables.push({ k, x, y, z, ...o }, { k, x: -x, y, z: -z, ...o });
+for (const [x, z, y] of [[-22.4, -6.6], [-27.6, 2.6], [-33.6, -7.6], [-29, 8.4], [-4.2, -22.2], [3, -18], [6.8, -16.4], [-15, 14.2], [-9.4, 5, LOW], [-5.6, -6.4, LOW], [-6.6, 6.6], [-29, -22, UP]]) brk('barrel', x, z, y);
+for (const [x, z, y, s] of [[-26.2, -7], [-26.4, -5.9, 0, .8], [-22.6, 8.2], [-29.6, 12, UP], [-.4, -17.4], [4.8, -22], [-7.2, -.6, 0, .8], [-10.6, 2.8, LOW], [-3.6, 4.8, LOW], [-10.8, -21, UP], [-17.6, 11.2]]) brk('crate', x, z, y, { s: s || 1 });
+brk('board', -27.4, -10, 0, { r: 0, cell: 6, col: CYAN }); brk('board', -5.6, -16.4, 0, { r: 0, cell: 7, col: PINK });
+const glass = (x0, x1, z0, z1, y0, y1, free = 0) => breakables.push({ k: 'glass', free, x0, x1, y0, y1, z0, z1 }, { k: 'glass', free, x0: -x1, x1: -x0, y0, y1, z0: -z1, z1: -z0 });
+glass(-10.6, -4.4, -26.04, -25.96, 1.1, 2.9); glass(-34.04, -33.96, 7, 11, 1.2, 2.7); glass(-18.4, -14.6, 1.98, 2.02, 0, 1.6, 1); glass(-8.6, -3.2, -20.38, -20.32, UP, UP + 1.6, 1);
 
 // ---- the city around, drawn only: tops near and far, all standing in the clouds
 const F = [M.facadeA, M.facadeB, M.facadeC], far = (x, z, w, d, h, i) => { one(x - w / 2, DEEP, z - d / 2, x + w / 2, h, z + d / 2, F[i % 3], [[.24, .24, .32], [.32, .25, .28], [.22, .28, .32]][i % 3], { nocol: 1, far: 1 }); one(x - w / 4, h, z - d / 4, x + w / 4, h + 2.5, z + d / 4, M.trim, DK, { nocol: 1, far: 1 }); };
@@ -91,9 +99,9 @@ const paint = ({ g, P, X, Z, S, W, Y }) => { // roof markings
   g.strokeStyle = Y; g.lineWidth = 8; g.beginPath(); g.arc(X(0), Z(0), 6.2 * S, 0, 7); g.stroke(); g.lineWidth = 3; g.beginPath(); g.arc(X(0), Z(0), 6.7 * S, 0, 7); g.stroke(); for (const x of [-1.9, 1.3]) P(W, x, -2.6, .6, 5.2); P(W, -1.9, -.3, 3.8, .6);
   const c = 'rgba(90,215,255,.6)', o = 'rgba(255,150,60,.6)', v = 'rgba(180,120,255,.55)'; for (const [s, k] of [[1, c], [-1, o]]) { for (let i = 0; i < 9; i++) { const z = -12.6 + i * 2.9; P(k, s > 0 ? -22 : 21.7, s > 0 ? z : -z - 1.6, .3, 1.6); } g.fillStyle = k; g.font = `800 ${3 * S}px "Big Shoulders Display",Impact,sans-serif`; g.textAlign = 'center'; g.save(); g.translate(X(-27.8 * s), Z(-2 * s)); g.rotate(s > 0 ? 1.57 : -1.57); g.fillText(s > 0 ? 'WEST' : 'EAST', 0, 0); g.restore(); for (let i = 0; i < 10; i++) P(v, s > 0 ? -13 + i * 2.3 : 13 - i * 2.3 - 1.2, s > 0 ? -15.9 : 15.7, 1.2, .2); }
 };
-root.addMap({ key: 'roofs', name: 'High roofs', note: 'Towers above the clouds. Mind the edge', MAT: M, W, D, UP, boxes, ramps, pads, pickups, spawns, signs, lamps, props: [], strips, cables, vents, leaps, paint,
+root.addMap({ breakables, key: 'roofs', name: 'High roofs', note: 'Towers above the clouds. Mind the edge', MAT: M, W, D, UP, boxes, ramps, pads, pickups, spawns, signs, lamps, props: [], strips, cables, vents, leaps, paint,
   orbs: pads.map(p => ({ x: p.x, y: p.y + .5, z: p.z, col: GRN, pow: 2.6 })), pit: -15, home: [0, 0, 0], env: [-2, 3, 7], rain: false, probeY: [-2.4, 1, 5.4, 8],
   sky: [[.32, .105, .10], [.014, .024, .10], [.20, .06, .0], [.03, .02, .10], [.22, .07, .09]], sun: { dir: [-.2, .3, -.933], col: [1, .52, .24] }, bake: { zenith: [.03, .045, .125], horizon: [.13, .055, .075], sun: [3.4, 1.75, .8] },
   zones: [zone('Helipad', -8, -8, 8, 8, 0, 3.4), zone('Engine deck', -13, -8, 13, 8, LOW, 2.9), zone('Greenhouse', -12, -26, -3, -18, 0, 3.9), zone('Pump house', 3, 18, 12, 26, 0, 3.9), zone('West landing', -31.5, -10, -21, 4, 0, 3.4), zone('East landing', 21, -4, 31.5, 10, 0, 3.4)],
-  light: () => typeof BAKED2 !== 'undefined' ? BAKED2 : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'assets/baked-roofs.js'; s.onload = () => ok(BAKED2); s.onerror = () => no(new Error('light')); document.head.append(s); }) });
+  light: () => typeof BAKED2 !== 'undefined' ? BAKED2 : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'assets/baked-roofs.js?v=' + (typeof V === 'undefined' ? 0 : V); s.onload = () => ok(BAKED2); s.onerror = () => no(new Error('light')); document.head.append(s); }) });
 })(typeof globalThis !== 'undefined' ? globalThis : self);

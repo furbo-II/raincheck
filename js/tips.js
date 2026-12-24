@@ -8,6 +8,7 @@ let from = null, t = -3.2, i = 0, shown = 0; const TIPS = [
   [() => k('Tap Jump twice to jump again in the air', 'Press A twice to jump again in the air', 'Press Space twice to jump again in the air'), s => s.P.jumps === 2],
   [() => k('Tap Dash to slip out of a fight', 'Press B to dash out of a fight', 'Press Shift to dash out of a fight'), s => s.P.dashCd > 0],
   [() => k('Tap a weapon name to switch. Each has its own best range', 'Press Y to change weapon. Each has its own best range', 'Press 1 to 4 to change weapon. Each has its own best range'), s => s.P.w !== 0],
+  [() => 'Red barrels and cars explode. Most things here can be shot to pieces', s => !!s.brokeOne],
   [() => 'Green rings throw you up to the roofs', s => s.P.pad > 0]
 ];
 const done = () => { OPT.tips = i; saveOpt(); };

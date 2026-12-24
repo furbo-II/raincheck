@@ -7,7 +7,7 @@ const TOP = MAP.top || 6, LOW = MAP.pit || 0, W = MAP.W + 1, D = MAP.D + 1, NX =
 const nodes = [], cols = Array.from({ length: NX * NZ }, () => []);
 const px = i => i - W + .5, pz = k => k - D + .5;
 for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
-  const x = px(i), z = pz(k), hs = new Set(MAP.pit ? [] : [0]); for (const b of MAP.solid) if (x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3 && b.y1 < TOP && b.y1 > LOW) hs.add(+b.y1.toFixed(3));
+  const x = px(i), z = pz(k), hs = new Set(MAP.pit ? [] : [0]); for (const b of MAP.solid) if (!b.dyn && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3 && b.y1 < TOP && b.y1 > LOW) hs.add(+b.y1.toFixed(3));
   const r = SIM.onRamp(x, z); if (r) hs.add(+SIM.rampH(r, x, z).toFixed(3));
   for (const y of [...hs].sort((a, b) => a - b)) {
     if (SIM.hitBox(x, y + .02, z, .3)) continue; if (r && y < SIM.rampH(r, x, z) - .05) continue;
@@ -35,7 +35,7 @@ for (const d of MAP.pads) {
   const a = nearest(d.x, d.y || 0, d.z), b = nearest(p.x, p.y, p.z); d.land = { x: p.x, y: p.y, z: p.z }; if (a && b && a !== b) { a.pad = b; a.l.push([b, 4, 3]); }
 }
 // gaps to leap across, listed in the map
-for (const [x, z, X, Z] of MAP.leaps || []) { const a = nearest(x, 0, z), b = nearest(X, 0, Z); a.l.push([b, 7, 4]); b.l.push([a, 7, 4]); }
+for (const [x, z, X, Z] of MAP.leaps || []) { const a = nearest(x, 0, z), b = nearest(X, 0, Z); a.l.push([b, 4, 4]); b.l.push([a, 4, 4]); }
 for (const n of nodes) for (const d of MAP.pads) if (!n.pad && Math.abs(n.y - (d.y || 0)) < .1 && Math.hypot(n.x - d.x, n.z - d.z) < 1.1) n.c = 6; // walk around pads unless meaning to use them
 // keep only what can be reached from the plaza
 const seen = new Set(), q = [nearest(...(MAP.home || [4, 0, 0]))]; seen.add(q[0]); while (q.length) for (const [b] of q.pop().l) if (!seen.has(b)) { seen.add(b); q.push(b); }
