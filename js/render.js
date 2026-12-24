@@ -46,16 +46,17 @@ void main(){ int m=int(vM.x+.5); vec3 n=normalize(vN); vec3 v=uCam-vW; if(uFlip<
   gl_FragColor=vec4(fogIt(A.rgb*2.*vT*.9*(L*.62+dyn(vW,n))+e,vW),1.); return; }
 #else
  vec4 A=texture(uTexA,vec3(uv,float(m))),B=texture(uTexB,vec3(uv,float(m))); vec3 alb=A.rgb*2.*vT; float rough=B.z; vec4 gr=texture2D(uSheet,vU*vec2(.43,.37)+.3); alb*=1.10-gr.g*.70-gr.r*.10; rough=clamp(rough+(gr.g-.3)*.4-gr.r*.12,.04,1.); vec3 T=abs(n.y)>.5?vec3(1,0,0):normalize(cross(vec3(0,1,0),n)); vec3 Bt=abs(n.y)>.5?vec3(0,0,-1):vec3(0,1,0); vec2 nm=(B.xy-.5)*2.; vec3 nn=normalize(n+(T*nm.x+Bt*nm.y)*.55);
- vec3 L=vec3(0.); if(vM.z<.5){ L=texture2D(uLight,vL).rgb; L=L*L*6.; if(vW.y<5.2) for(int k=0;k<10;k++){ if(k>=uOffN) break; vec3 q=vW-uOff[k].xyz; L*=1.-.8*uOff[k].w*smoothstep(8.,1.,length(q.xz)); } } else L=vec3(.05,.04,.08);
+ vec3 L=vec3(0.); if(vM.z<.5){ L=texture2D(uLight,vL).rgb; L=L*L*6.; if(vW.y<5.2) for(int k=0;k<10;k++){ if(k>=uOffN) break; vec3 q=vW-uOff[k].xyz; L*=1.-.8*uOff[k].w*smoothstep(8.,1.,length(q.xz)); } if(uMist>.5) L/=1.+.42*max(L.r,max(L.g,L.b)); } else L=vec3(.05,.04,.08);
+ if(uMist<.5&&(m==2||m==3||m==10)) L+=vec3(.15,.105,.10)*smoothstep(5.,1.,vW.y); // shop light on the pavement side
  vec3 c; vec3 emi=vec3(0.);
  if(A.a>.03){ vec2 wc=m==2?vec2(6.,4.):m==3?vec2(4.,5.):vec2(3.,3.); vec2 id=floor(uv*wc); float h=h21(id+vM.y*17.3); float fl=h21(vec2(id.y,vM.y*3.1)); float on=step(fl<.18?.25:.74,h); vec3 wcM=h21(id*1.7+vM.y)<.60?vec3(1.,.60,.28):(h21(id*2.3)<.5?vec3(.40,.72,1.):vec3(1.,.32,.62)); vec2 q=fract(uv*wc);
   if(vM.z>.5||uFlip<0.||dist>48.) emi=wcM*on*(.35+.65*vn(q*vec2(3.,7.)+id*9.))*A.a*(.35+.75*h21(id+3.))*1.4;
   else { // look into a room: walk the view ray to the back wall, side wall, floor or ceiling
-   vec2 sz=uScale[m]/wc; vec3 rd=vec3(-dot(v,T)/sz.x,-dot(v,Bt)/sz.y,max(.02,dot(v,n))/(2.2+1.6*h21(id+7.))); vec2 tt=(step(vec2(0.),rd.xy)-q)/(max(abs(rd.xy),vec2(1e-3))*(step(vec2(0.),rd.xy)*2.-1.)); float tz=1./rd.z,t=min(min(tt.x,tt.y),tz); vec3 hp=vec3(q,0.)+rd*t; float k=h21(id+vec2(vM.y,5.)); vec3 rm;
+   vec2 sz=uScale[m]/wc; vec3 rd=vec3(-dot(v,T)/sz.x,-dot(v,Bt)/sz.y,max(.02,dot(v,n))/(2.2+1.6*h21(id+7.))); vec2 tt=(step(vec2(0.),rd.xy)-q)/(max(abs(rd.xy),vec2(1e-3))*(step(vec2(0.),rd.xy)*2.-1.)); float tz=1./rd.z,t=min(min(tt.x,tt.y),tz); vec3 hp=vec3(q,0.)+rd*t; float k=h21(id+vec2(vM.y,5.)); if(vW.y<3.4&&uMist<.5) k=.3+.4*k; vec3 rm;
    if(t==tz){ float f=smoothstep(.02,.0,abs(hp.x-.3-.4*k)-.14)*smoothstep(.02,0.,abs(hp.y-.62)-.10); rm=vec3(.62)*(.65+.5*hp.y); rm*=1.-f*.75; float sh=step(hp.y,.30+.35*h21(vec2(floor(hp.x*5.+k*9.),k*7.))); rm=mix(rm,vec3(.10,.09,.09),sh*.9); }
    else if(t==tt.y) rm=rd.y>0.?vec3(.55)+6.*smoothstep(.10,.06,abs(hp.x-.5))*step(abs(hp.z-.5),.32):vec3(.16)*(.6+hp.z); else rm=vec3(.42)*(.5+.5*hp.y)*(1.-.35*hp.z);
    float bl=k>.72?step(.35,fract(q.y*13.))*.8+.1:0.; if(k<.28) bl=smoothstep(.02,-.02,abs(q.x-.5)-.14-.2*k)*-.9+.9; rm=mix(rm,vec3(.42)*(.7+.3*sin(q.x*40.)*step(k,.28)),bl); // blinds or curtains
-   emi=wcM*rm*A.a*(on*(.7+.9*h21(id+3.))+.022); if(vW.y<3.4) emi*=.45; } }
+   if(vW.y<3.4&&uMist<.5) on=max(on,step(.45,h21(vec2(floor(id.x*.5),vM.y+2.)))*.8); emi=wcM*rm*A.a*(on*(.7+.9*h21(id+3.))+.022); if(vW.y<3.4) emi*=.62; } }
  float wet=0.; vec3 spec=vec3(0.); vec3 R;
  if(gnd){
   vec2 g=vW.xz; vec4 rd=texture2D(uRoad,(g+vec2(46.,38.))/vec2(92.,76.)); alb=mix(alb,rd.rgb*(.6+A.r*.6),rd.a*.8);

@@ -101,7 +101,7 @@ const paint = ({ g, P, X, Z, S, W, Y }) => { // roof markings
 };
 root.addMap({ breakables, key: 'roofs', name: 'High roofs', note: 'Towers above the clouds. Mind the edge', MAT: M, W, D, UP, boxes, ramps, pads, pickups, spawns, signs, lamps, props: [], strips, cables, vents, leaps, paint,
   orbs: pads.map(p => ({ x: p.x, y: p.y + .5, z: p.z, col: GRN, pow: 2.6 })), pit: -15, home: [0, 0, 0], env: [-2, 3, 7], rain: false, probeY: [-2.4, 1, 5.4, 8],
-  ex: .86, sky: [[.205, .082, .105], [.010, .022, .085], [.20, .055, .0], [.0, .03, .11], [.15, .055, .085]], sun: { dir: [-.2, .3, -.933], col: [1, .52, .24] }, bake: { zenith: [.03, .045, .125], horizon: [.13, .055, .075], sun: [3.4, 1.75, .8] },
+  ex: .84, sky: [[.165, .066, .10], [.007, .017, .070], [.19, .055, .0], [.0, .03, .10], [.115, .042, .075]], sun: { dir: [-.2, .3, -.933], col: [1, .52, .24] }, bake: { zenith: [.03, .045, .125], horizon: [.13, .055, .075], sun: [3.4, 1.75, .8] },
   zones: [zone('Helipad', -8, -8, 8, 8, 0, 3.4), zone('Engine deck', -13, -8, 13, 8, LOW, 2.9), zone('Greenhouse', -12, -26, -3, -18, 0, 3.9), zone('Pump house', 3, 18, 12, 26, 0, 3.9), zone('West landing', -31.5, -10, -21, 4, 0, 3.4), zone('East landing', 21, -4, 31.5, 10, 0, 3.4)],
   light: () => typeof BAKED2 !== 'undefined' ? BAKED2 : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'assets/baked-roofs.js?v=' + (typeof V === 'undefined' ? 0 : V); s.onload = () => ok(BAKED2); s.onerror = () => no(new Error('light')); document.head.append(s); }) });
 })(typeof globalThis !== 'undefined' ? globalThis : self);
