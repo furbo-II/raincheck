@@ -30,6 +30,9 @@ const onRamp = (x, z, m = 0) => { for (const r of MAP.ramps) if (x > r.x0 - m &&
 const rampBlocks = (x, y, z) => { const r = onRamp(x, z, HW * .6); return r && y < rampH(r, x, z) - .6 && y + HT > r.y0; };
 const blocked = (x, y, z) => hitBox(x, y, z) || rampBlocks(x, y, z);
 
+// is there anything to land on within d metres below
+const floor = (x, y, z, d) => { if (hitBox(x, y - d, z, .12, d + .05)) return true; const r = onRamp(x, z); return !!r && y > rampH(r, x, z) - .7; };
+
 const newPlayer = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, jumps: 0, dashCd: 0, dashT: 0, dx: 0, dz: 0, pad: 0, yaw: 0, pitch: 0, w: 0, want: 0, sw: 0, cd: 0, rel: 0, bloom: 0, ammo: WEAPONS.map(w => w.mag), lb: 0, seq: 0, coy: 0, jb: 0, db: 0, fb: 0, gc: 0 });
 const STATE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'g', 'jumps', 'dashCd', 'dashT', 'dx', 'dz', 'pad', 'w', 'want', 'sw', 'cd', 'rel', 'bloom', 'lb', 'seq', 'coy', 'jb', 'db', 'fb', 'gc'];
 const copyState = (a, b) => { for (const k of STATE) a[k] = b[k]; for (let i = 0; i < 4; i++) a.ammo[i] = b.ammo[i]; return a; };
@@ -134,5 +137,5 @@ function rayPlayer(ox, oy, oz, dx, dy, dz, max, x, y, z) {
   if (Q > 0 && a > 1e-9) { const t = (-B - Math.sqrt(Q)) / a, yy = oy + dy * t; if (t > 0 && t < max && yy > y && yy < y + 1.42 && (!best || t < best.t)) best = { t, head: 0 }; }
   return best;
 }
-root.SIM = { NADE, throwNade, flyNade, remap, STATE, stick, DT, K, EV, HW, HT, EYE, GRAV, WEAPONS, SWITCH, newPlayer, copyState, move, weapon, pellets, falloff, ray, los, rayPlayer, hitBox, blocked, onRamp, rampH, rand };
+root.SIM = { NADE, throwNade, flyNade, remap, floor, STATE, stick, DT, K, EV, HW, HT, EYE, GRAV, WEAPONS, SWITCH, newPlayer, copyState, move, weapon, pellets, falloff, ray, los, rayPlayer, hitBox, blocked, onRamp, rampH, rand };
 })(typeof globalThis !== 'undefined' ? globalThis : self);

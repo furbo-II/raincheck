@@ -44,7 +44,7 @@ void main(){ int m=int(vM.x+.5); vec3 n=normalize(vN); vec3 v=uCam-vW; if(uFlip<
   vec2 g=vW.xz; vec4 rd=texture2D(uRoad,(g+vec2(46.,38.))/vec2(92.,76.)); alb=mix(alb,rd.rgb*(.6+A.r*.6),rd.a*.8);
   float roof=texture2D(uRoof,(g+vec2(46.,38.))/vec2(92.,76.)).r*31.9; float open=1.-smoothstep(.6,2.2,roof);
   float pd=vn(g*.23+3.)*.6+vn(g*.71)*.3+vn(g*2.3)*.1; float puddle=smoothstep(.50,.60,pd)*mix(.25,1.,open); wet=mix(.45,1.,open);
-  vec2 rp=vec2(0.); if(open>.1&&dist<26.) for(int k=0;k<2;k++){ vec2 p=g*(1.7+float(k)*.9)+float(k)*7.3; vec2 id=floor(p); vec2 f=fract(p)-.5; float h=h21(id); float t=fract(uTime*(.9+h*.5)+h*7.); vec2 o=(vec2(h21(id+1.),h21(id+2.))-.5)*.5; vec2 dd=f-o; float r=length(dd); rp+=dd/max(r,.01)*sin((r-t*.45)*46.)*smoothstep(.07,.0,abs(r-t*.45))*(1.-t); }
+  vec2 rp=vec2(0.); if(uMist<.5&&open>.1&&dist<26.) for(int k=0;k<2;k++){ vec2 p=g*(1.7+float(k)*.9)+float(k)*7.3; vec2 id=floor(p); vec2 f=fract(p)-.5; float h=h21(id); float t=fract(uTime*(.9+h*.5)+h*7.); vec2 o=(vec2(h21(id+1.),h21(id+2.))-.5)*.5; vec2 dd=f-o; float r=length(dd); rp+=dd/max(r,.01)*sin((r-t*.45)*46.)*smoothstep(.07,.0,abs(r-t*.45))*(1.-t); }
   rp*=smoothstep(26.,8.,dist)*open; alb*=mix(1.,.55,wet); vec3 rn=normalize(vec3(nm.x*mix(.30,.02,puddle),1.,-nm.y*mix(.30,.02,puddle))+vec3(rp.x,0.,rp.y)*(.10+.16*puddle));
   float fr=.035+.965*pow(1.-max(0.,dot(v,rn)),5.); vec2 su=gl_FragCoord.xy/uRes; su+=rn.xz*vec2(.32,.55)/(1.+dist*.05); su.y-=0.; float lod=mix(4.6,.4,puddle)+nm.x*0.;
   vec3 rf=uReflOn>.5?textureLod(uRefl,su,lod).rgb:skyCol(reflect(-v,rn)); spec=rf*(fr*1.0+mix(.10,.30,puddle))*wet; nn=normalize(mix(nn,rn,.7));
@@ -109,8 +109,8 @@ GFX.Build = Build; const WH = [1, 1, 1];
 // weapons, hands and robots live in models.js
 
 // ---------- baked probes: six-sided ambient light anywhere in the map
-let PR = null; const PX = 37, PZ = 29, PY = [1, 2.9, 5.4, 8];
-GFX.probe = (x, y, z, out) => { if (!PR) return; const fx = Math.max(0, Math.min(PX - 1.001, (x + 36) / 2)), fz = Math.max(0, Math.min(PZ - 1.001, (z + 28) / 2)); let l = 0; while (l < 2 && y > PY[l + 1]) l++; const ty = Math.max(0, Math.min(1, (y - PY[l]) / (PY[l + 1] - PY[l]))), i = fx | 0, k = fz | 0, a = fx - i, b = fz - k; for (let s = 0; s < 6; s++) { let r = 0, g = 0, u = 0; for (let q = 0; q < 8; q++) { const w = (q & 1 ? a : 1 - a) * (q & 2 ? b : 1 - b) * (q & 4 ? ty : 1 - ty); if (!w) continue; const o = (((l + (q >> 2)) * PZ + k + (q >> 1 & 1)) * PX + i + (q & 1)) * 18 + s * 3; r += PR[o] * w; g += PR[o + 1] * w; u += PR[o + 2] * w; } out[s].set(r, g, u); } };
+let PR = null; const PX = 37, PZ = 29, PY0 = [1, 2.9, 5.4, 8];
+GFX.probe = (x, y, z, out) => { if (!PR) return; const PY = MAP.probeY || PY0, fx = Math.max(0, Math.min(PX - 1.001, (x + 36) / 2)), fz = Math.max(0, Math.min(PZ - 1.001, (z + 28) / 2)); let l = 0; while (l < 2 && y > PY[l + 1]) l++; const ty = Math.max(0, Math.min(1, (y - PY[l]) / (PY[l + 1] - PY[l]))), i = fx | 0, k = fz | 0, a = fx - i, b = fz - k; for (let s = 0; s < 6; s++) { let r = 0, g = 0, u = 0; for (let q = 0; q < 8; q++) { const w = (q & 1 ? a : 1 - a) * (q & 2 ? b : 1 - b) * (q & 4 ? ty : 1 - ty); if (!w) continue; const o = (((l + (q >> 2)) * PZ + k + (q >> 1 & 1)) * PX + i + (q & 1)) * 18 + s * 3; r += PR[o] * w; g += PR[o + 1] * w; u += PR[o + 2] * w; } out[s].set(r, g, u); } };
 
 // ---------- billboards
 class Sprites {
