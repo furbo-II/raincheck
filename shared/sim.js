@@ -10,7 +10,7 @@ const WEAPONS = [
   { id: 'pulse', name: 'Pulse rifle', auto: 1, dmg: 13, head: 1.6, pellets: 1, cd: .105, mag: 30, reload: 1.45, spread: .009, bloom: .0032, bloomMax: .034, range: 120, fall: [28, 60, .6], kick: .0075, zoom: 1.45, push: 0 },
   { id: 'scatter', name: 'Scattergun', auto: 0, dmg: 10, head: 1.3, pellets: 10, cd: .78, mag: 6, reload: 1.7, spread: .062, bloom: 0, bloomMax: 0, range: 50, fall: [7, 24, .15], kick: .045, zoom: 1.2, push: 2.2 },
   { id: 'rail', name: 'Railgun', auto: 0, dmg: 80, head: 1.6, pellets: 1, cd: 1.25, mag: 4, reload: 2.0, spread: 0, bloom: 0, bloomMax: 0, range: 200, pierce: 1, kick: .05, zoom: 3, push: 3 },
-  { id: 'plasma', name: 'Plasma launcher', auto: 0, dmg: 88, head: 1, pellets: 0, cd: .82, mag: 4, reload: 1.9, spread: 0, bloom: 0, bloomMax: 0, range: 0, proj: { v: 34, g: 7, r: 4.2, life: 3, direct: 20, knock: 13.5 }, kick: .035, zoom: 1.25, push: 1.5 }
+  { id: 'plasma', name: 'Plasma launcher', auto: 0, dmg: 84, head: 1, pellets: 0, cd: .82, mag: 4, reload: 1.9, spread: 0, bloom: 0, bloomMax: 0, range: 0, proj: { v: 34, g: 7, r: 4.2, life: 3, direct: 12, knock: 13.5 }, kick: .035, zoom: 1.25, push: 1.5 }
 ];
 const SWITCH = .32;
 const NADE = { cd: 9, fuse: 1.7, v: 17, up: 3.6, g: 19, r: 5.6, dmg: 105, knock: 12 };
@@ -33,8 +33,8 @@ const blocked = (x, y, z) => hitBox(x, y, z) || rampBlocks(x, y, z);
 // is there anything to land on within d metres below
 const floor = (x, y, z, d) => { if (hitBox(x, y - d, z, .12, d + .05)) return true; const r = onRamp(x, z); return !!r && y > rampH(r, x, z) - .7; };
 
-const newPlayer = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, jumps: 0, dashCd: 0, dashT: 0, dx: 0, dz: 0, pad: 0, yaw: 0, pitch: 0, w: 0, want: 0, sw: 0, cd: 0, rel: 0, bloom: 0, ammo: WEAPONS.map(w => w.mag), lb: 0, seq: 0, coy: 0, jb: 0, db: 0, fb: 0, gc: 0, load: 0 });
-const STATE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'g', 'jumps', 'dashCd', 'dashT', 'dx', 'dz', 'pad', 'w', 'want', 'sw', 'cd', 'rel', 'bloom', 'lb', 'seq', 'coy', 'jb', 'db', 'fb', 'gc', 'load'];
+const newPlayer = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, jumps: 0, dashCd: 0, dashT: 0, dx: 0, dz: 0, pad: 0, yaw: 0, pitch: 0, w: 0, want: 0, sw: 0, cd: 0, rel: 0, bloom: 0, ammo: WEAPONS.map(w => w.mag), lb: 0, seq: 0, coy: 0, jb: 0, db: 0, fb: 0, gc: 0, load: 0, rb: 0 });
+const STATE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'g', 'jumps', 'dashCd', 'dashT', 'dx', 'dz', 'pad', 'w', 'want', 'sw', 'cd', 'rel', 'bloom', 'lb', 'seq', 'coy', 'jb', 'db', 'fb', 'gc', 'load', 'rb'];
 const copyState = (a, b) => { for (const k of STATE) a[k] = b[k]; for (let i = 0; i < 4; i++) a.ammo[i] = b.ammo[i]; return a; };
 
 // an analog stick packed into 10 bits: 4 for how far, 6 for where. x is right, y is forward
@@ -83,12 +83,13 @@ function move(p, c) {
 function weapon(p, c) {
   let r = 0; const press = c.b & ~p.lb; p.cd = Math.max(0, p.cd - DT); p.fb = press & K.FIRE ? BUFFER : Math.max(0, p.fb - DT); p.bloom = Math.max(0, p.bloom - .09 * DT * (c.b & K.FIRE ? .6 : 1.6));
   p.gc = Math.max(0, p.gc - DT); if (press & K.NADE && p.gc <= 0) { p.gc = NADE.cd; r |= 16; }
-  if (c.w !== p.w && c.w >= 0 && c.w < 4) { p.w = c.w; p.sw = SWITCH; p.rel = 0; p.bloom = 0; p.cd = Math.min(p.cd, .4); r |= 8; }
+  if (c.w !== p.w && c.w >= 0 && c.w < 4) { p.w = c.w; p.sw = SWITCH; p.rel = p.rb = 0; p.bloom = 0; p.cd = Math.min(p.cd, .4); r |= 8; }
   const w = WEAPONS[p.w];
+  if (press & K.RELOAD && p.ammo[p.w] < w.mag && p.rel <= 0) p.rb = 1; // remembered until the last shot is through
   if (p.sw > 0) p.sw -= DT;
   else if (p.rel > 0) { p.rel -= DT; if (p.rel <= 0) { p.rel = 0; p.ammo[p.w] = w.mag; } }
   else if (p.cd <= 0) {
-    if ((press & K.RELOAD && p.ammo[p.w] < w.mag) || p.ammo[p.w] <= 0) { p.rel = w.reload; r |= 4; if (press & K.FIRE) r |= 2; }
+    if (p.rb || p.ammo[p.w] <= 0) { p.rb = 0; p.rel = w.reload; r |= 4; if (press & K.FIRE) r |= 2; }
     else if (c.b & K.FIRE || p.fb > 0) { p.fb = 0; p.ammo[p.w]--; p.cd = w.cd; r |= 1; }
   }
   p.lb = c.b; p.seq = c.seq; return r;
@@ -142,5 +143,5 @@ function rayPlayer(ox, oy, oz, dx, dy, dz, max, x, y, z) {
   if (Q > 0 && a > 1e-9) { const t = (-B - Math.sqrt(Q)) / a, yy = oy + dy * t; if (t > 0 && t < max && yy > y && yy < y + 1.42 && (!best || t < best.t)) best = { t, head: 0 }; }
   return best;
 }
-root.SIM = { NADE, throwNade, flyNade, remap, floor, STATE, stick, DT, K, EV, HW, HT, EYE, GRAV, WEAPONS, SWITCH, newPlayer, copyState, move, weapon, pellets, falloff, ray, los, rayPlayer, hitBox, blocked, onRamp, rampH, rand };
+root.SIM = { NADE, throwNade, flyNade, remap, floor, STATE, stick, DT, K, EV, HW, HT, EYE, GRAV, WEAPONS, SWITCH, newPlayer, copyState, move, weapon, pellets, falloff, ray, los, rayPlayer, hitBox, blocked, onRamp, rampBlocks, rampH, rand };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
