@@ -33,16 +33,11 @@ for (const [k, , t] of F) { const e = $('o-' + k); if (t === 'check') e.checked 
 const help = () => { $('o-trackpad').checked = !!OPT.trackpad; $('o-auto').checked = !!OPT.auto; $('keys').innerHTML = (GAME.touch ? [['Left thumb', 'Move'], ['Right thumb', 'Drag to look and aim'], ['Buttons', 'Fire, jump, dash, grenade, zoom, reload. Drag on them to aim too'], ['Weapon row', 'Tap to change weapon'], ['Score list', 'Tap for all scores']] : [['W A S D', 'Move'], ['Mouse', 'Look'], ['Left click or F', 'Fire'], ['Right click or C', 'Zoom'], ['Space', 'Jump, again in the air'], ['Shift or E', 'Dash'], ['G', 'Throw a grenade'], ['R', 'Reload'], ['1 to 4, wheel, Q', 'Change weapon'], ['Tab', 'Scores'], ['Esc', 'Pause'], ['Controller', 'Sticks move and look, triggers zoom and fire, A jump, B dash, X reload, Y next weapon, right bumper grenade']]).map(([a, b]) => `<div><kbd>${a}</kbd><span>${b}</span></div>`).join(''); }; help();
 // ---- quality
 // px is picture pixels per layout pixel on phones and tablets, scale is relative to the screen on computers
-const LV = GAME.touch ? [{ px: 2.5, refl: 1, rain: 1 }, { px: 2, refl: 1, rain: 1 }, { px: 1.6, refl: 1, rain: 1 }, { px: 1.25, refl: 1, rain: 1 }, { px: 1.1, refl: 0, rain: 1 }, { px: .9, refl: 0, rain: 1, bare: 1 }] : [{ scale: 1, refl: 1, rain: 1 }, { scale: .8, refl: 1, rain: 1 }, { scale: .66, refl: 1, rain: 1 }, { scale: .56, refl: 1, rain: 1 }, { scale: .5, refl: 0, rain: 1 }, { scale: .4, refl: 0, rain: 1, bare: 1 }]; let level = 1, ft = [], calm = 0, cap = 0, before = 0, best = 0, tried = 0, age = 0;
-const use = n => { level = n; Object.assign(GFX.q, { bare: 0 }, LV[n]); GFX.resize(); };
-const quality = () => { if (GFX.q) use({ high: 0, medium: GAME.touch ? 2 : 1, low: 4 }[OPT.quality] ?? level); };
-// Watches the time per frame and trades sharpness for speed. When the picture runs smoothly for a while it tries one step sharper; if that turns out too slow it goes back and does not try again.
-// A phone in low-power mode draws 30 pictures a second whatever we do, so a step down that gains nothing is taken back.
-const adapt = ms => {
-  if (document.hidden || ms > 400) return; ft.push(ms); if (ft.length < 60) return; if (++age > 90) { age = 0; best = Math.max(0, best - 1); } const l = ft.sort((a, b) => a - b), m = l[36], slow = l[53], avg = l.reduce((a, b) => a + b) / 60; ft = []; $('fps').textContent = Math.round(1000 / avg) + ' fps, ' + GFX.post.a.width + ' x ' + GFX.post.a.height; if (OPT.quality !== 'auto') return;
-  if (before) { const b = before; before = 0; if (m > b * .93 && m > 30 && m < 36) { cap = 36; use(level - 1); return; } } if (cap && m < 24) cap = 0;
-  if (tried) { tried--; if (m > 18.5 || slow > 24) { tried = 0; calm = 0; best = level + 1; use(level + 1); return; } }
-  if (m > (cap || 21) && level < LV.length - 1) { before = m; calm = 0; best = level + 1; use(level + 1); } else if (m < 18 && slow < 21 && level > best) { if (++calm > 4) { calm = 0; tried = 4; use(level - 1); } } else calm = 0;
+const LV = GAME.touch ? [{ px: 2.5, refl: 1, rain: 1 }, { px: 2, refl: 1, rain: 1 }, { px: 1.6, refl: 1, rain: 1 }, { px: 1.25, refl: 1, rain: 1 }, { px: 1.1, refl: 0, rain: 1 }, { px: .9, refl: 0, rain: 1, bare: 1 }] : [{ scale: 1, refl: 1, rain: 1 }, { scale: .8, refl: 1, rain: 1 }, { scale: .66, refl: 1, rain: 1 }, { scale: .56, refl: 1, rain: 1 }, { scale: .5, refl: 0, rain: 1 }, { scale: .4, refl: 0, rain: 1, bare: 1 }]; const AD = ADAPT(LV.length, 1);
+const use = n => { Object.assign(GFX.q, { bare: 0 }, LV[n]); GFX.resize(); };
+const quality = () => { if (GFX.q) use({ high: 0, medium: GAME.touch ? 2 : 1, low: 4 }[OPT.quality] ?? AD.level); };
+const adapt = ms => { // js/adapt.js decides, this only carries it out
+  if (document.hidden || ms > 400) return; const had = AD.stats, l = AD.feed(ms, OPT.quality === 'auto'); if (AD.stats !== had) $('fps').textContent = Math.round(1000 / AD.stats) + ' fps, ' + GFX.post.a.width + ' x ' + GFX.post.a.height; if (l >= 0) use(l);
 };
 addEventListener('resize', () => ready && GFX.resize());
 // ---- frames. a background tab stops drawing, so a worker clock keeps a hosted match running for the others
