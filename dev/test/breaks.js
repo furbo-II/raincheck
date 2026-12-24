@@ -1,7 +1,7 @@
 // Checks that every breakable thing stands free: not inside walls, nor on spawns, pickups, pads or in each other's way.
 require('./load.js'); let bad = 0; const say = (b, s) => { bad++; console.log(b.k, b.id, b.x.toFixed(1), b.y0.toFixed(1), b.z.toFixed(1), s); };
 const over = (a, b, m = 0) => a.x0 - m < b.x1 && a.x1 + m > b.x0 && a.z0 - m < b.z1 && a.z1 + m > b.z0 && a.y0 + .02 < b.y1 && a.y1 > b.y0;
-for (const b of MAP.brk) { if (!b.box) continue; const inWall = b.k === 'glass' && !b.free; if (!inWall) for (const s of MAP.solid) if (s !== b.box && over(b.box, s)) say(b, 'overlaps ' + [s.x0, s.y0, s.z0, s.x1, s.y1, s.z1].map(v => v.toFixed(1)));
-  for (const r of MAP.ramps) if (over(b.box, { ...r, y0: r.y0, y1: r.y1 }, .8) && b.y0 < 4) say(b, 'at a ramp'); if (b.y0 > 1 && !inWall && !SIM.hitBox(b.x, b.y0 - .1, b.z, .1, .05)) say(b, 'floats');
+for (const b of MAP.brk) { if (!b.box) continue; const inWall = b.k === 'glass' && !b.free; if (!inWall) for (const s of MAP.solid) if (s !== b.box && s !== b.low && !(s.brk && s.brk.low) && over(b.box, s)) say(b, 'overlaps ' + [s.x0, s.y0, s.z0, s.x1, s.y1, s.z1].map(v => v.toFixed(1)));
+  for (const r of MAP.ramps) if (over(b.box, { ...r, y0: r.y0, y1: r.y1 }, .8) && b.y0 < 4) say(b, 'at a ramp'); if (b.y0 > 1 && !b.low && !b.top && !inWall && !SIM.hitBox(b.x, b.y0 - .1, b.z, .1, .05)) say(b, 'floats');
   for (const p of MAP.spawns) if (Math.hypot(p.x - b.x, p.z - b.z) < 1.3 && Math.abs(p.y - b.y0) < 2) say(b, 'on a spawn'); for (const p of MAP.pickups) if (Math.hypot(p.x - b.x, p.z - b.z) < 1 && Math.abs(p.y - b.y0) < 2) say(b, 'on a pickup'); for (const p of MAP.pads) if (Math.hypot(p.x - b.x, p.z - b.z) < 1.7 && b.y0 < 1 || p.land && Math.hypot(p.land.x - b.x, p.land.z - b.z) < 1 && b.y0 > 3) say(b, 'at a pad'); }
 const n = {}; for (const b of MAP.brk) n[b.k] = (n[b.k] || 0) + 1; console.log(MAP.brk.length, JSON.stringify(n), 'reachable', NAV.reach.length, bad ? bad + ' problems' : 'all fine');

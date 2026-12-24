@@ -154,6 +154,9 @@ for (const [x, z, r] of [[9.2, -5.4, 1], [-19.6, 6.4, 0], [24.4, 5.6, 0], [10.4,
 // walls of concrete slabs across long lines of sight; they crumble slab by slab
 for (const [x, z, r, n, col] of [[3, -7, 1, 3, CYAN], [11, 4.5, 1, 4, ORG], [-12.5, -26.5, 1, 3, PINK], [10, 25, 1, 3, GRN], [-16.5, 25, 1, 3, PINK], [8, -26, 1, 3, CYAN], [-22.5, 5, 1, 3, GRN], [27.5, -6.5, 0, 3, ORG], [-10, -15, 0, 3, VIO], [6.5, -16, 0, 4, CYAN], [-10, 5, 1, 3, PINK]]) breakables.push({ k: 'wall', x, z, r, n, col });
 
+// containers hanging over the streets
+for (const [x, z, r, col] of [[-1, 8, 1, [.42, .10, .05]], [15.5, -3, 1, [.05, .22, .34]], [-20.5, -1, 1, [.36, .24, .04]]]) breakables.push({ k: 'drop', x, z, r, col });
+
 // small round lights: monument hologram, jump pads
 const orbs = [{ x: 0, y: 4.2, z: 0, col: CYAN, pow: 26 }, ...pads.map(p => ({ x: p.x, y: .5, z: p.z, col: GRN, pow: 2.6 }))];
 root.MAP = { breakables, orbs, W, D, UP, MAT, boxes, ramps, pads, pickups, spawns, signs, lamps, props, solid: boxes.filter(b => !b.nocol) };

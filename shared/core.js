@@ -18,7 +18,7 @@ const step = r => {
   const c = r.core, P = r.pl.get(c.by); if (c.st === 3 && (c.t -= DT) <= 0) { home(r); say(r, 'new'); }
   if (c.st === 2) {
     if (!P) { home(r); say(r, 'back', {}); return; } c.x = P.s.x; c.y = P.s.y; c.z = P.s.z; const was = c.t; c.t -= DT; if (was > 0 && c.t <= 0) say(r, 'hot', { id: P.id });
-    if (c.t <= 0 && r.tick % 30 === 0) { P.prot = 0; r.hurt(P, null, BURN / 2, 0, P.s.x, P.s.z, 8); if (c.st !== 2) return; }
+    if (c.t <= 0 && r.tick % 30 === 0) { P.prot = 0; r.hurt(P, null, BURN / 2, 0, P.s.x, P.s.z, 10); if (c.st !== 2) return; }
     const G = MAP.gates[1 - P.team]; if (Math.hypot(G.x - c.x, G.z - c.z) < REACH && Math.abs(G.y - c.y) < 1.6) { c.g[P.team]++; P.score += 20; P.cap++; P.s.load = 0; home(r, 3); say(r, 'goal', { id: P.id, tm: P.team }); }
     return;
   }
