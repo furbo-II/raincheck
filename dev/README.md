@@ -9,9 +9,12 @@ First run `ln -sfn .. dev/public` from the repository root. The tests and the ba
 - `breaks.js`, `nade.js`, `strike.js`: breakable things, grenades and the orbital strike. `film.js`: opening flight and podium. `long.js`: short matches one after another, watching errors and memory.
 - `trailer.js`: repeatable film shots, see the top of the file.
 - `node dev/test/online.js 2 10`: one host and two guests over WebRTC. Needs the `peer` package in `/tmp/ps/node_modules`.
+- `MODE=core node dev/test/lag.js 3 25`: the same with a slow, lossy connection, a late guest, a guest that vanishes and a host that closes the tab. `soak.js 1 60`: bot matches without a browser, reports broken numbers, bots that hang, quick deaths after a spawn and what each weapon does.
 - `dev/tools/bake.sh 2`: rebuilds `assets/baked.js`. Needed after any change to `shared/map.js` or `shared/faces.js`.
 - `MAP=1` in front of any test or of `bake.sh` picks the second map. `falls.js` counts falls and leaps there, `views.js` takes pictures from fixed places.
 
 ## Core run
+
+The gates stay shut until `LOCK` seconds after a new core was first picked up, so the other team can always get to the carrier in time.
 
 Two teams, one core. `shared/core.js` holds the rules and what bots aim for, `js/corerun.js` everything you see and hear of it; `Room` only calls its hooks (`o.mode === 'core'`). A map needs `core` (x, y, z) and two `gates`; gate 0 belongs to cyan. Optional in `core`: `tough`, the share of damage that reaches a carrier, and `wait`, seconds until each team comes back, to even out a map whose sides are not alike. `node dev/test/core.js 1 10` plays matches between bots and prints goals for each side; it takes about 100 goals to tell a real lean from chance. `MODE=core` works with play.js, phone.js and online.js.

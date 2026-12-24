@@ -41,6 +41,10 @@ const copyState = (a, b) => { for (const k of STATE) a[k] = b[k]; for (let i = 0
 const stick = (x, y) => { const m = Math.round(Math.min(1, Math.hypot(x, y)) * 15); return m ? m << 6 | (Math.round(Math.atan2(x, y) / 6.283185 * 64) & 63) : 0; };
 // small allowances for human timing: jump just after an edge, or press jump, dash and fire slightly too early
 const COYOTE = .1, BUFFER = .13;
+// already squeezed against the side of a ramp: moving away from it is always allowed
+const leaves = (p, ax, o) => { const r = onRamp(p.x, p.z, HW * .6), m = r && (r[ax + '0'] + r[ax + '1']) / 2; return !r || Math.abs(p[ax] - m) > Math.abs(o - m); };
+// something came to rest where a player stands: move them to the closest free spot
+const unstick = p => { for (let d = .1; d <= 1.6; d += .1) { for (let i = 0; i < 8; i++) { const x = p.x + Math.cos(i * Math.PI / 4) * d, z = p.z + Math.sin(i * Math.PI / 4) * d; if (!hitBox(x, p.y, z)) { p.x = x; p.z = z; return; } } if (!hitBox(p.x, p.y + d, p.z)) { p.y += d; return; } } };
 // advance one command; returns bit flags for sound and effects
 const EV = { JUMP: 1, LAND: 2, DASH: 4, PAD: 8, DJUMP: 16, CLIMB: 32 };
 function move(p, c) {
@@ -54,17 +58,18 @@ function move(p, c) {
   if (p.db > 0 && p.dashCd <= 0 && !p.load) { p.db = 0; p.dashCd = 2.2; p.dashT = .15; if (moving) { p.dx = wx; p.dz = wz; } else { p.dx = -sy; p.dz = -cy; } ev |= EV.DASH; if (p.vy < 0) p.vy = 0; }
   if (p.dashT > 0) { p.dashT -= DT; p.vx = p.dx * 19; p.vz = p.dz * 19; if (p.dashT <= 0) { p.vx = p.dx * 9; p.vz = p.dz * 9; } }
   if (p.jb > 0) { if (p.g || p.coy > 0) { p.vy = 8.3; p.g = p.coy = p.jb = 0; p.jumps = 1; ev |= EV.JUMP; } else if (press & K.JUMP && p.jumps < 2) { p.vy = 7.9; p.jumps = 2; p.jb = 0; ev |= EV.DJUMP; } }
+  if (hitBox(p.x, p.y, p.z)) unstick(p);
   let climb = 0; const wasG = p.g; p.vy -= GRAV * DT * (p.dashT > 0 ? .3 : 1); if (p.vy < -32) p.vy = -32;
   const fall = p.vy, n = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy), Math.abs(p.vz)) * DT / .25)), h = DT / n; p.g = 0;
   for (let i = 0; i < n; i++) {
     for (const ax of ['x', 'z']) {
       const v = ax === 'x' ? 'vx' : 'vz', o = p[ax]; if (!p[v]) continue; p[ax] = o + p[v] * h;
       const q = hitBox(p.x, p.y, p.z);
-      if (q) { const up = q.y1 - p.y; if ((wasG || p.g) && up <= STEP && !blocked(p.x, q.y1, p.z)) p.y = q.y1; else { if (moving && !wasG && !p.g && up > 0 && up <= 1.3 && p.vy < 5 && (ax === 'x' ? wx * p.vx : wz * p.vz) > 0 && !blocked(p.x, q.y1 + .02, p.z)) climb = Math.max(climb, up); p[ax] = p[v] > 0 ? q[ax + '0'] - HW : q[ax + '1'] + HW; if (Math.abs(p[ax] - o) > Math.abs(p[v] * h) + .02) p[ax] = o; p[v] = 0; } }
-      else if (rampBlocks(p.x, p.y, p.z)) { p[ax] = o; p[v] = 0; }
+      if (q) { const up = q.y1 - p.y; if ((wasG || p.g) && up <= STEP && !blocked(p.x, q.y1, p.z)) p.y = q.y1; else { if (moving && !wasG && !p.g && up > 0 && up <= 1.3 && p.vy < 5 && (ax === 'x' ? wx * p.vx : wz * p.vz) > 0 && !blocked(p.x, q.y1 + .02, p.z)) climb = Math.max(climb, up); p[ax] = p[v] > 0 ? q[ax + '0'] - HW : q[ax + '1'] + HW; if (Math.abs(p[ax] - o) > Math.abs(p[v] * h) + .02 || hitBox(p.x, p.y, p.z)) p[ax] = o; p[v] = 0; } }
+      else if (rampBlocks(p.x, p.y, p.z) && !(rampBlocks(ax === 'x' ? o : p.x, p.y, ax === 'z' ? o : p.z) && leaves(p, ax, o))) { p[ax] = o; p[v] = 0; }
     }
     const y0 = p.y; p.y += p.vy * h; const q = hitBox(p.x, p.y, p.z);
-    if (q) { if (p.vy <= 0) { p.y = q.y1; p.g = 1; } else p.y = q.y0 - HT; p.vy = 0; }
+    if (q) { if (p.vy <= 0) { p.y = q.y1; p.g = 1; } else p.y = q.y0 - HT; if (hitBox(p.x, p.y, p.z)) p.y = y0; p.vy = 0; }
     const r = onRamp(p.x, p.z); if (r && p.vy <= 0) { const t = rampH(r, p.x, p.z); if (p.y <= t + (wasG ? .3 : 0) && p.y > t - .7) { p.y = hitBox(p.x, t, p.z) ? Math.max(y0, p.y) : t; p.g = 1; p.vy = 0; } } // no headroom at the edge of a ramp: stay put instead of sinking into it
   }
   if (climb) { p.vy = Math.max(p.vy, Math.sqrt(2 * GRAV * (climb + .12))); ev |= EV.CLIMB; } // reaching a ledge with your hands: pull yourself up
