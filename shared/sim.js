@@ -33,14 +33,17 @@ const blocked = (x, y, z) => hitBox(x, y, z) || rampBlocks(x, y, z);
 // is there anything to land on within d metres below
 const floor = (x, y, z, d) => { if (hitBox(x, y - d, z, .12, d + .05)) return true; const r = onRamp(x, z); return !!r && y > rampH(r, x, z) - .7; };
 
-const newPlayer = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, jumps: 0, dashCd: 0, dashT: 0, dx: 0, dz: 0, pad: 0, yaw: 0, pitch: 0, w: 0, want: 0, sw: 0, cd: 0, rel: 0, bloom: 0, ammo: WEAPONS.map(w => w.mag), lb: 0, seq: 0, coy: 0, jb: 0, db: 0, fb: 0, gc: 0, load: 0, rb: 0 });
-const STATE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'g', 'jumps', 'dashCd', 'dashT', 'dx', 'dz', 'pad', 'w', 'want', 'sw', 'cd', 'rel', 'bloom', 'lb', 'seq', 'coy', 'jb', 'db', 'fb', 'gc', 'load', 'rb'];
+const newPlayer = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, jumps: 0, dashCd: 0, dashT: 0, dx: 0, dz: 0, pad: 0, yaw: 0, pitch: 0, w: 0, want: 0, sw: 0, cd: 0, rel: 0, bloom: 0, ammo: WEAPONS.map(w => w.mag), lb: 0, seq: 0, coy: 0, jb: 0, db: 0, fb: 0, gc: 0, load: 0, rb: 0, run: 0, lag: 0, cl: 0 });
+const STATE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'g', 'jumps', 'dashCd', 'dashT', 'dx', 'dz', 'pad', 'w', 'want', 'sw', 'cd', 'rel', 'bloom', 'lb', 'seq', 'coy', 'jb', 'db', 'fb', 'gc', 'load', 'rb', 'run', 'lag', 'cl'];
 const copyState = (a, b) => { for (const k of STATE) a[k] = b[k]; for (let i = 0; i < 4; i++) a.ammo[i] = b.ammo[i]; return a; };
 
 // an analog stick packed into 10 bits: 4 for how far, 6 for where. x is right, y is forward
 const stick = (x, y) => { const m = Math.round(Math.min(1, Math.hypot(x, y)) * 15); return m ? m << 6 | (Math.round(Math.atan2(x, y) / 6.283185 * 64) & 63) : 0; };
 // small allowances for human timing: jump just after an edge, or press jump, dash and fire slightly too early
 const COYOTE = .1, BUFFER = .13;
+// Feet on the ground: a jump is about a metre high and there is only one. Landing costs a moment and some speed, so hopping is slower than running, and shots from the air scatter.
+// Running forward without shooting or aiming turns into a sprint by itself.
+const WALK = 6.2, SPRINT = 8.4, JUMPV = 7.1, SETTLE = .26, GRAB = 1.75, PULL = 5.2, AIRY = .085, SHAKY = .03;
 // already squeezed against the side of a ramp: moving away from it is always allowed
 const leaves = (p, ax, o) => { const r = onRamp(p.x, p.z, HW * .6), m = r && (r[ax + '0'] + r[ax + '1']) / 2; return !r || Math.abs(p[ax] - m) > Math.abs(o - m); };
 // something came to rest where a player stands: move them to the closest free spot
@@ -51,30 +54,32 @@ function move(p, c) {
   let ev = 0; const b = c.b, press = b & ~p.lb, sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
   let f = (b & K.F ? 1 : 0) - (b & K.B ? 1 : 0), s = (b & K.R ? 1 : 0) - (b & K.L ? 1 : 0);
   const l = Math.hypot(f, s) || 1; f /= l; s /= l; let amt = 1; if (c.m) { const a = (c.m & 63) * Math.PI / 32; amt = (c.m >> 6) / 15; f = Math.cos(a); s = Math.sin(a); } const wx = -sy * f + cy * s, wz = -cy * f - sy * s, moving = f || s;
-  const max = 7.6 * amt * (b & K.ZOOM ? .62 : 1) * (p.w === 2 || p.w === 3 ? .95 : 1) * (p.load ? .88 : 1); // load: carrying the core
-  p.dashCd = Math.max(0, p.dashCd - DT); p.pad = Math.max(0, p.pad - DT); p.coy = p.g ? COYOTE : Math.max(0, p.coy - DT); p.jb = press & K.JUMP ? BUFFER : Math.max(0, p.jb - DT); p.db = press & K.DASH ? BUFFER : Math.max(0, p.db - DT);
+  if (b & (K.FIRE | K.ZOOM)) p.run = -.35; else if (p.run < 0) p.run = Math.min(0, p.run + DT); else if (p.g) p.run = moving && amt > .85 && f > .5 ? Math.min(1, p.run + DT / .45) : Math.max(0, p.run - DT / .15);
+  p.lag = Math.max(0, p.lag - DT); const max = (WALK + (SPRINT - WALK) * Math.max(0, p.run)) * (p.lag > 0 ? .7 : 1) * amt * (b & K.ZOOM ? .62 : 1) * (p.w === 2 || p.w === 3 ? .95 : 1) * (p.load ? .88 : 1); // load: carrying the core
+  p.dashCd = Math.max(0, p.dashCd - DT); p.pad = Math.max(0, p.pad - DT); p.coy = p.g ? COYOTE : Math.max(0, p.coy - DT); p.jb = press & K.JUMP ? Math.max(BUFFER, p.lag + DT * 2) : Math.max(0, p.jb - DT); p.db = press & K.DASH ? BUFFER : Math.max(0, p.db - DT);
   if (p.g && !(p.dashT > 0)) { const v = Math.hypot(p.vx, p.vz); if (v > 0) { const n = Math.max(0, v - Math.max(v, 3) * 9.5 * DT) / v; p.vx *= n; p.vz *= n; } }
-  if (moving) { const add = max - (p.vx * wx + p.vz * wz); if (add > 0) { const a = Math.min(add, (p.g ? 95 : 26) * DT); p.vx += wx * a; p.vz += wz * a; } }
-  if (p.db > 0 && p.dashCd <= 0 && !p.load) { p.db = 0; p.dashCd = 2.2; p.dashT = .15; if (moving) { p.dx = wx; p.dz = wz; } else { p.dx = -sy; p.dz = -cy; } ev |= EV.DASH; if (p.vy < 0) p.vy = 0; }
-  if (p.dashT > 0) { p.dashT -= DT; p.vx = p.dx * 19; p.vz = p.dz * 19; if (p.dashT <= 0) { p.vx = p.dx * 9; p.vz = p.dz * 9; } }
-  if (p.jb > 0) { if (p.g || p.coy > 0) { p.vy = 8.3; p.g = p.coy = p.jb = 0; p.jumps = 1; ev |= EV.JUMP; } else if (press & K.JUMP && p.jumps < 2) { p.vy = 7.9; p.jumps = 2; p.jb = 0; ev |= EV.DJUMP; } }
+  if (moving) { const add = max - (p.vx * wx + p.vz * wz); if (add > 0) { const a = Math.min(add, (p.g ? 95 : 15) * DT); p.vx += wx * a; p.vz += wz * a; } }
+  if (p.db > 0 && p.dashCd <= 0 && !p.load) { p.db = 0; p.dashCd = 2.2; p.dashT = .15; if (moving) { p.dx = wx; p.dz = wz; } else { p.dx = -sy; p.dz = -cy; } p.cl = 0; ev |= EV.DASH; }
+  if (p.dashT > 0) { p.dashT -= DT; p.vx = p.dx * 16; p.vz = p.dz * 16; if (p.dashT <= 0) { p.vx = p.dx * 7.5; p.vz = p.dz * 7.5; } }
+  if (p.jb > 0 && p.lag <= 0 && (p.g || p.coy > 0)) { p.vy = JUMPV; p.g = p.coy = p.jb = 0; p.jumps = 1; ev |= EV.JUMP; }
   if (hitBox(p.x, p.y, p.z)) unstick(p);
-  let climb = 0; const wasG = p.g; p.vy -= GRAV * DT * (p.dashT > 0 ? .3 : 1); if (p.vy < -32) p.vy = -32;
+  let climb = 0; const wasG = p.g; p.vy -= GRAV * DT; if (p.cl) { if (!moving) p.cl = 0; else if (p.y >= p.cl) { p.cl = 0; p.vy = 0; p.vx = wx * 3.5; p.vz = wz * 3.5; } else p.vy = PULL; } if (p.vy < -32) p.vy = -32;
   const fall = p.vy, n = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy), Math.abs(p.vz)) * DT / .25)), h = DT / n; p.g = 0;
   for (let i = 0; i < n; i++) {
     for (const ax of ['x', 'z']) {
       const v = ax === 'x' ? 'vx' : 'vz', o = p[ax]; if (!p[v]) continue; p[ax] = o + p[v] * h;
       const q = hitBox(p.x, p.y, p.z);
-      if (q) { const up = q.y1 - p.y; if ((wasG || p.g) && up <= STEP && !blocked(p.x, q.y1, p.z)) p.y = q.y1; else { if (moving && !wasG && !p.g && up > 0 && up <= 1.3 && p.vy < 5 && (ax === 'x' ? wx * p.vx : wz * p.vz) > 0 && !blocked(p.x, q.y1 + .02, p.z)) climb = Math.max(climb, up); p[ax] = p[v] > 0 ? q[ax + '0'] - HW : q[ax + '1'] + HW; if (Math.abs(p[ax] - o) > Math.abs(p[v] * h) + .02 || hitBox(p.x, p.y, p.z)) p[ax] = o; p[v] = 0; } }
+      if (q) { const up = q.y1 - p.y; if ((wasG || p.g) && up <= STEP && !blocked(p.x, q.y1, p.z)) p.y = q.y1; else { if (moving && !p.cl && !wasG && !p.g && up > 0 && up <= GRAB && p.vy < 5 && (ax === 'x' ? wx * p.vx : wz * p.vz) > 0 && !blocked(p.x, q.y1 + .02, p.z)) climb = Math.max(climb, q.y1 + .04); p[ax] = p[v] > 0 ? q[ax + '0'] - HW : q[ax + '1'] + HW; if (Math.abs(p[ax] - o) > Math.abs(p[v] * h) + .02 || hitBox(p.x, p.y, p.z)) p[ax] = o; p[v] = 0; } }
       else if (rampBlocks(p.x, p.y, p.z) && !(rampBlocks(ax === 'x' ? o : p.x, p.y, ax === 'z' ? o : p.z) && leaves(p, ax, o))) { p[ax] = o; p[v] = 0; }
     }
     const y0 = p.y; p.y += p.vy * h; const q = hitBox(p.x, p.y, p.z);
     if (q) { if (p.vy <= 0) { p.y = q.y1; p.g = 1; } else p.y = q.y0 - HT; if (hitBox(p.x, p.y, p.z)) p.y = y0; p.vy = 0; }
     const r = onRamp(p.x, p.z); if (r && p.vy <= 0) { const t = rampH(r, p.x, p.z); if (p.y <= t + (wasG ? .3 : 0) && p.y > t - .7) { p.y = hitBox(p.x, t, p.z) ? Math.max(y0, p.y) : t; p.g = 1; p.vy = 0; } } // no headroom at the edge of a ramp: stay put instead of sinking into it
   }
-  if (climb) { p.vy = Math.max(p.vy, Math.sqrt(2 * GRAV * (climb + .12))); ev |= EV.CLIMB; } // reaching a ledge with your hands: pull yourself up
+  if (climb && !p.g) { p.cl = climb; ev |= EV.CLIMB; } // reaching a ledge with your hands: pull yourself up
   if (wasG && !p.g && p.vy <= 0 && p.vy > -2) { for (let d = .1; d <= STEP; d += .1) if (hitBox(p.x, p.y - d, p.z)) { const q = hitBox(p.x, p.y - d, p.z); p.y = q.y1; p.g = 1; p.vy = 0; break; } }
-  if (p.g) { p.jumps = 0; if (!wasG && fall < -5) ev |= EV.LAND; } else if (wasG && p.jumps === 0) p.jumps = 1;
+  if (p.g) { p.cl = 0; if (!wasG && fall < -4.5) { ev |= EV.LAND; p.lag = SETTLE; if (p.jb > 0) p.jb = SETTLE + DT * 2; p.vx *= .7; p.vz *= .7; } p.jumps = 0; } else if (wasG && p.jumps === 0) p.jumps = 1;
+  if (!p.g && p.jumps || p.lag > 0) p.bloom = Math.max(p.bloom, p.g ? SHAKY : AIRY);
   if (p.pad <= 0 && p.g) for (const d of MAP.pads) if (Math.abs(p.y - (d.y || 0)) < 1 && Math.abs(p.x - d.x) < .95 && Math.abs(p.z - d.z) < .95) { p.vx = d.vx; p.vy = d.vy; p.vz = d.vz; p.g = 0; p.jumps = 1; p.coy = 0; p.pad = .5; p.dashT = 0; ev |= EV.PAD; }
   p.x = Math.max(-MAP.W - 2, Math.min(MAP.W + 2, p.x)); p.z = Math.max(-MAP.D - 2, Math.min(MAP.D + 2, p.z)); if (p.y < -5 && !MAP.pit) p.y = 0;
   p.yaw = c.yaw; p.pitch = c.pitch; return ev;
