@@ -85,6 +85,8 @@ const breakables = [], brk = (k, x, z, y = 0, o = {}) => breakables.push({ k, x,
 for (const [x, z, y] of [[-22.4, -6.6], [-27.6, 2.6], [-33.6, -7.6], [-29, 8.4], [-4.2, -22.2], [3, -18], [6.8, -16.4], [-15, 14.2], [-9.4, 5, LOW], [-5.6, -6.4, LOW], [-6.6, 6.6], [-29, -22, UP]]) brk('barrel', x, z, y);
 for (const [x, z, y, s] of [[-26.2, -7], [-26.4, -5.9, 0, .8], [-22.6, 8.2], [-29.6, 12, UP], [-.4, -17.4], [4.8, -22], [-7.2, -.6, 0, .8], [-10.6, 2.8, LOW], [-3.6, 4.8, LOW], [-10.8, -21, UP], [-17.6, 11.2]]) brk('crate', x, z, y, { s: s || 1 });
 brk('board', -27.4, -10, 0, { r: 0, cell: 6, col: CYAN }); brk('board', -5.6, -16.4, 0, { r: 0, cell: 7, col: PINK });
+for (const [x, z, r, n, col, y] of [[-10.4, -.1, 1, 3, CYAN], [-19.8, -10.6, 0, 3, VIO], [-24.6, 5, 1, 3, ORG], [4.6, -19.4, 1, 3, PINK]]) brk('wall', x, z, y || 0, { r, n, col });
+brk('drop', -5.4, -3.7, 0, { r: 0, col: [.36, .24, .04] });
 const glass = (x0, x1, z0, z1, y0, y1, free = 0) => breakables.push({ k: 'glass', free, x0, x1, y0, y1, z0, z1 }, { k: 'glass', free, x0: -x1, x1: -x0, y0, y1, z0: -z1, z1: -z0 });
 glass(-10.6, -4.4, -26.04, -25.96, 1.1, 2.9); glass(-34.04, -33.96, 7, 11, 1.2, 2.7); glass(-18.4, -14.6, 1.98, 2.02, 0, 1.6, 1); glass(-8.6, -3.2, -20.38, -20.32, UP, UP + 1.6, 1);
 
@@ -100,7 +102,7 @@ const paint = ({ g, P, X, Z, S, W, Y }) => { // roof markings
   const c = 'rgba(90,215,255,.6)', o = 'rgba(255,150,60,.6)', v = 'rgba(180,120,255,.55)'; for (const [s, k] of [[1, c], [-1, o]]) { for (let i = 0; i < 9; i++) { const z = -12.6 + i * 2.9; P(k, s > 0 ? -22 : 21.7, s > 0 ? z : -z - 1.6, .3, 1.6); } g.fillStyle = k; g.font = `800 ${3 * S}px "Big Shoulders Display",Impact,sans-serif`; g.textAlign = 'center'; g.save(); g.translate(X(-27.8 * s), Z(-2 * s)); g.rotate(s > 0 ? 1.57 : -1.57); g.fillText(s > 0 ? 'WEST' : 'EAST', 0, 0); g.restore(); for (let i = 0; i < 10; i++) P(v, s > 0 ? -13 + i * 2.3 : 13 - i * 2.3 - 1.2, s > 0 ? -15.9 : 15.7, 1.2, .2); }
 };
 root.addMap({ breakables, key: 'roofs', name: 'High roofs', note: 'Towers above the clouds. Mind the edge', MAT: M, W, D, UP, boxes, ramps, pads, pickups, spawns, signs, lamps, props: [], strips, cables, vents, leaps, paint,
-  orbs: pads.map(p => ({ x: p.x, y: p.y + .5, z: p.z, col: GRN, pow: 2.6 })), pit: -15, home: [0, 0, 0], env: [-2, 3, 7], rain: false, probeY: [-2.4, 1, 5.4, 8],
+  orbs: pads.map(p => ({ x: p.x, y: p.y + .5, z: p.z, col: GRN, pow: 2.6 })), pit: -15, core: { x: 0, y: 0, z: 0, tough: .4 }, gates: [{ x: -31.6, y: 0, z: -1.4 }, { x: 31.6, y: 0, z: 1.4 }], home: [0, 0, 0], env: [-2, 3, 7], rain: false, probeY: [-2.4, 1, 5.4, 8],
   ex: .86, sky: [[.205, .082, .105], [.010, .022, .085], [.20, .055, .0], [.0, .03, .11], [.15, .055, .085]], sun: { dir: [-.2, .3, -.933], col: [1, .52, .24] }, bake: { zenith: [.03, .045, .125], horizon: [.13, .055, .075], sun: [3.4, 1.75, .8] },
   zones: [zone('Helipad', -8, -8, 8, 8, 0, 3.4), zone('Engine deck', -13, -8, 13, 8, LOW, 2.9), zone('Greenhouse', -12, -26, -3, -18, 0, 3.9), zone('Pump house', 3, 18, 12, 26, 0, 3.9), zone('West landing', -31.5, -10, -21, 4, 0, 3.4), zone('East landing', 21, -4, 31.5, 10, 0, 3.4)],
   light: () => typeof BAKED2 !== 'undefined' ? BAKED2 : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'assets/baked-roofs.js?v=' + (typeof V === 'undefined' ? 0 : V); s.onload = () => ok(BAKED2); s.onerror = () => no(new Error('light')); document.head.append(s); }) });

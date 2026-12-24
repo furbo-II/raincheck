@@ -2,7 +2,7 @@
 // One match: rules, scoring, bots, hit detection with lag compensation. Lives in the host's page (or in Node for tests).
 // Talks to the outside only through send(playerId, message), so it does not care how players are connected.
 (root => {
-const { MAP, SIM, NAV, BREAKS } = root, { K, DT, WEAPONS, EV, EYE } = SIM;
+const { MAP, SIM, NAV, BREAKS, CORE } = root, { K, DT, WEAPONS, EV, EYE } = SIM;
 const ZONES = [
   { name: 'Plaza', x0: -9, z0: -7, x1: 9, z1: 7, y0: -.5, y1: 3.4 },
   { name: 'Noodle bar', x0: -28, z0: -20, x1: -14, z1: -8, y0: -.5, y1: 3.9 },
@@ -27,13 +27,13 @@ const wrap = a => { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a +=
 const face = (s, z) => { const w = NAV.path(NAV.nearest(s.x, s.y, s.z), z.nodes[z.nodes.length >> 1]); let t = null; for (const e of (w || []).slice(2, 14)) { if (!SIM.los(s.x, s.y + EYE, s.z, e.n.x, e.n.y + 1.2, e.n.z)) break; t = e.n; } return t ? Math.atan2(-(t.x - s.x), -(t.z - s.z)) : s.a; };
 class Room {
   constructor(send, o = {}) {
-    this.send = send; this.o = { max: 8, bots: true, diff: 1, teams: false, goal: 150, time: 420, ...o, map: MAP.id };
+    this.send = send; this.o = { max: 8, bots: true, diff: 1, teams: false, goal: 150, time: 420, ...o, map: MAP.id }; if (this.o.mode === 'core') Object.assign(this.o, { teams: true, time: o.time || 480 });
     this.pl = new Map(); this.nid = 1; this.t = 0; this.tick = 0; this.acc = 0; this.proj = []; this.pid = 1; this.fresh(); this.fill();
   }
   fresh() {
     this.state = 'play'; this.left = this.o.time; this.zi = Math.floor(Math.random() * ZONES.length); this.zn = this.pickZone(); this.zt = ZTIME; this.zs = 0; this.zo = 0;
     this.picks = MAP.pickups.map((p, i) => ({ ...p, i, at: p.t === 'over' ? 20 : 0 })); this.proj = []; this.sky = []; this.brk = MAP.brk.map(b => { BREAKS.set(b.id, 0); return { hp: b.K.hp, t: 0, by: 0 }; });
-    for (const p of this.pl.values()) { p.score = p.kills = p.deaths = p.cap = p.streak = p.strike = 0; }
+    if (this.o.mode === 'core') CORE.reset(this); for (const p of this.pl.values()) { p.score = p.kills = p.deaths = p.cap = p.streak = p.strike = 0; }
   }
   pickZone() { let n; do n = Math.floor(Math.random() * ZONES.length); while (n === this.zi || n === this.zp); return n; }
   all(m, not) { for (const p of this.pl.values()) if (!p.bot && p.id !== not) this.send(p.id, m); }
@@ -49,7 +49,7 @@ class Room {
     const p = this.add(String(name || 'Runner').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 14).trim() || 'Runner'); this.fill();
     this.send(p.id, { k: 'welcome', id: p.id, o: this.o, ps: this.roster(), z: this.zone(), left: this.left, state: this.state, t: this.t }); this.all({ k: 'ps', ps: this.roster() }, p.id); this.all({ k: 'msg', s: p.name + ' joined' }, p.id); return p.id;
   }
-  remove(id) { const p = this.pl.get(id); if (!p) return; this.pl.delete(id); if (this.zo === id) this.zo = 0; this.all({ k: 'ps', ps: this.roster() }); }
+  remove(id) { const p = this.pl.get(id); if (!p) return; if (this.core) CORE.drop(this, p); this.pl.delete(id); if (this.zo === id) this.zo = 0; this.all({ k: 'ps', ps: this.roster() }); }
   leave(id) { const p = this.pl.get(id); if (!p) return; this.remove(id); this.all({ k: 'msg', s: p.name + ' left' }); this.fill(); this.all({ k: 'ps', ps: this.roster() }); }
   fill() {
     const bots = [...this.pl.values()].filter(p => p.bot); const want = this.o.bots ? this.o.max : 0;
@@ -76,7 +76,7 @@ class Room {
       if (MAP.pit && p.hp > 0 && p.s.y < MAP.pit) { this.fall(p); continue; }
       p.prot = Math.max(0, p.prot - DT); if (p.hp > 0 && p.hp < 100 && this.t - (p.hitT || 0) > HEAL[0]) p.hp = Math.min(100, p.hp + HEAL[1] * DT); p.over = Math.max(0, p.over - DT);
       // standing around gives your position away
-      if (Math.hypot(p.s.x - p.sx, p.s.z - p.sz) > 4.5) { p.sx = p.s.x; p.sz = p.s.z; p.still = 0; p.seen = 0; } else if (!inZone(ZONES[this.zi], p.s)) { p.still += DT; if (p.still > 8) { if (!p.seen && !p.bot) this.send(p.id, { k: 'seen' }); p.seen = 1; } } else p.still = 0;
+      if (Math.hypot(p.s.x - p.sx, p.s.z - p.sz) > 4.5) { p.sx = p.s.x; p.sz = p.s.z; p.still = 0; p.seen = 0; } else if (this.core || !inZone(ZONES[this.zi], p.s)) { p.still += DT; if (p.still > 8) { if (!p.seen && !p.bot) this.send(p.id, { k: 'seen' }); p.seen = 1; } } else p.still = 0;
       p.hist.push({ t: this.t, x: p.s.x, y: p.s.y, z: p.s.z }); if (p.hist.length > 40) p.hist.shift();
     }
     this.stepProj(); this.stepSky(); this.stepBreaks(); if (this.state === 'play') this.rules();
@@ -84,24 +84,30 @@ class Room {
     if (this.tick % 30 === 0) this.all({ k: 'sc', ps: this.roster(), left: +this.left.toFixed(1) });
   }
   rules() {
-    this.left -= DT; this.zt -= DT;
-    if (this.zt <= 0) { this.zp = this.zi; this.zi = this.zn; this.zn = this.pickZone(); this.zt = ZTIME; this.zo = 0; this.zs = 0; this.all({ k: 'zone', z: this.zone() }); }
+    this.left -= DT; if (this.core) CORE.step(this); else this.zone1(); this.pickups(); this.finish();
+  }
+  zone1() {
+    this.zt -= DT; if (this.zt <= 0) { this.zp = this.zi; this.zi = this.zn; this.zn = this.pickZone(); this.zt = ZTIME; this.zo = 0; this.zs = 0; this.all({ k: 'zone', z: this.zone() }); }
     const z = ZONES[this.zi], ins = []; for (const p of this.pl.values()) { p.inz = p.hp > 0 && inZone(z, p.s); if (p.inz) ins.push(p); }
     const teams = new Set(ins.map(p => this.o.teams ? 'T' + p.team : p.id)); const st = teams.size === 0 ? 0 : teams.size === 1 ? 1 : 2, ow = st === 1 ? ins[0].id : 0;
     if (st !== this.zs || ow !== this.zo) { this.zs = st; this.zo = ow; }
     if (st === 1) for (const p of ins) { const v = 2 * DT / (this.o.teams ? ins.length : 1); p.score += v; p.cap += v; }
+  }
+  pickups() {
     for (const k of this.picks) { if (k.at > 0) { k.at -= DT; continue; } for (const p of this.pl.values()) if (p.hp > 0 && Math.abs(p.s.x - k.x) < 1 && Math.abs(p.s.z - k.z) < 1 && Math.abs(p.s.y - k.y) < 1.4) {
       if (k.t === 'health') { if (p.hp >= 100) continue; p.hp = Math.min(100, p.hp + 50); } else if (k.t === 'shield') { if (p.sh >= 75) continue; p.sh = Math.min(75, p.sh + 50); } else p.over = 12;
       k.at = PICK[k.t]; this.all({ k: 'pick', i: k.i, id: p.id, t: k.t }); break; } }
-    let win = null; if (this.o.teams) { const s = [0, 0]; for (const p of this.pl.values()) s[p.team] += p.score; if (Math.max(...s) >= this.o.goal * 2 || this.left <= 0) win = { tm: s[0] >= s[1] ? 0 : 1 }; }
+  }
+  finish() {
+    let win = null; if (this.core) win = CORE.over(this); else if (this.o.teams) { const s = [0, 0]; for (const p of this.pl.values()) s[p.team] += p.score; if (Math.max(...s) >= this.o.goal * 2 || this.left <= 0) win = { tm: s[0] >= s[1] ? 0 : 1 }; }
     else { const top = [...this.pl.values()].sort((a, b) => b.score - a.score || b.kills - a.kills)[0]; if (top && (top.score >= this.o.goal || this.left <= 0)) win = { id: top.id }; }
     if (win) { this.state = 'end'; this.left = 11; this.all({ k: 'end', win, ps: this.roster(), left: this.left }); }
   }
   spawn(p) {
-    let best = null, bs = -1e9; for (const s of MAP.spawns) { let d = 60; for (const q of this.pl.values()) if (q !== p && q.hp > 0 && !(this.o.teams && q.team === p.team)) { let e = Math.hypot(q.s.x - s.x, q.s.z - s.z); if (e < 45 && SIM.los(q.s.x, q.s.y + EYE, q.s.z, s.x, s.y + 1.2, s.z)) e *= .5; d = Math.min(d, e); } const z = ZONES[this.zi]; d = Math.min(d, 26) - Math.abs(Math.hypot((z.x0 + z.x1) / 2 - s.x, (z.z0 + z.z1) / 2 - s.z) - 22) * .25 + Math.random() * 5; if (d > bs) { bs = d; best = s; } }
+    let best = null, bs = -1e9; for (const s of MAP.spawns) { let d = 60; for (const q of this.pl.values()) if (q !== p && q.hp > 0 && !(this.o.teams && q.team === p.team)) { let e = Math.hypot(q.s.x - s.x, q.s.z - s.z); if (e < 45 && SIM.los(q.s.x, q.s.y + EYE, q.s.z, s.x, s.y + 1.2, s.z)) e *= .5; d = Math.min(d, e); } const z = ZONES[this.zi], near = d; d = Math.min(d, 26) - Math.abs(Math.hypot((z.x0 + z.x1) / 2 - s.x, (z.z0 + z.z1) / 2 - s.z) - 22) * .25 + Math.random() * 5; if (this.core) d = CORE.spawnAt(this, p, s, near) + Math.random() * 5; if (d > bs) { bs = d; best = s; } }
     const w = p.s.w, seq = p.s.seq, lb = p.s.lb; p.s = SIM.newPlayer(); Object.assign(p.s, { x: best.x, y: best.y, z: best.z, yaw: best.a, w, seq, lb }); p.hp = 100; p.sh = 0; p.over = 0; p.dead = 0; p.prot = 1.4; p.still = 0; p.seen = 0; p.sx = best.x; p.sz = best.z; p.hist.length = 0; p.dmgBy.clear(); p.life = (p.life || 0) + 1;
     if (p.bot) { p.bot.yaw = best.a; p.bot.pitch = 0; p.bot.path = null; p.bot.tgt = null; p.bot.think = 0; }
-    this.all({ k: 'spawn', id: p.id, x: best.x, y: best.y, z: best.z, a: face(best, ZONES[this.zi]) });
+    this.all({ k: 'spawn', id: p.id, x: best.x, y: best.y, z: best.z, a: face(best, this.core ? { nodes: [NAV.nearest(MAP.core.x, MAP.core.y, MAP.core.z)] } : ZONES[this.zi]) });
   }
   // ---- one player command
   cmd(p, c) {
@@ -135,7 +141,7 @@ class Room {
     for (const [q, m] of hit) this.hurt(q, p, m.d * (p.over > 0 ? 2 : 1), m.head, ox, oz, s.w, w.push);
   }
   hurt(q, p, d, head, fx, fz, w, push = 0) {
-    if (q.hp <= 0 || q.prot > 0 && q !== p) return; if (p && p.bot && !q.bot) d *= (DIFF[this.o.diff] || DIFF[1]).hit; q.hitT = this.t; d = Math.round(d); if (d <= 0) return; const ab = Math.min(q.sh, Math.ceil(d * .75)); q.sh -= ab; q.hp -= d - ab;
+    if (q.hp <= 0 || q.prot > 0 && q !== p) return; if (q.s.load && p && p !== q) d *= MAP.core.tough || CORE.TOUGH; if (p && p.bot && !q.bot) d *= (DIFF[this.o.diff] || DIFF[1]).hit; q.hitT = this.t; d = Math.round(d); if (d <= 0) return; const ab = Math.min(q.sh, Math.ceil(d * .75)); q.sh -= ab; q.hp -= d - ab;
     if (push && q !== p) { const l = Math.hypot(q.s.x - fx, q.s.z - fz) || 1; q.s.vx += (q.s.x - fx) / l * push; q.s.vz += (q.s.z - fz) / l * push; }
     if (p && p !== q) q.dmgBy.set(p.id, this.t); if (q.bot && p && p !== q) { q.bot.hurt = p.id; q.bot.hurtT = this.t; }
     const m = { k: 'hurt', id: q.id, by: p ? p.id : 0, d, head: head ? 1 : 0, hp: Math.max(0, q.hp), sh: q.sh, x: fx, z: fz }; for (const o of [q, p]) if (o && !o.bot) { this.send(o.id, m); if (o === p && q === p) break; }
@@ -148,9 +154,9 @@ class Room {
   // over the edge: whoever hit them last gets the point
   fall(q) { let by = null, t = this.t - 5; for (const [id, at] of q.dmgBy) if (at > t && this.pl.has(id)) { t = at; by = this.pl.get(id); } this.kill(q, by, 6, 0); }
   kill(q, p, w, head) {
-    q.hp = 0; q.dead = 1; q.deaths++; q.resp = 2.6; q.over = 0; const end = q.streak; q.streak = 0; let pts = 0; const tags = [];
+    q.hp = 0; q.dead = 1; q.deaths++; q.resp = this.core ? (MAP.core.wait || [4, 4])[q.team] : 2.6; q.over = 0; const end = q.streak; q.streak = 0; let pts = 0; const tags = [], had = this.core && this.core.by === q.id; if (this.core) CORE.drop(this, q);
     if (p && p !== q) {
-      p.kills++; p.streak++; pts = 5; if (q.inz) { pts += 3; tags.push('Zone clear'); } if (w === 6) tags.push('Over the edge'); if (p.over > 0) tags.push('Overdrive'); if (head) { pts++; tags.push('Headshot'); } if (this.t - p.lastK < 4) { p.multi++; pts += 2; tags.push(['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Unstoppable'][Math.min(5, p.multi)]); } else p.multi = 1; p.lastK = this.t; if (end >= 4) { pts += 3; tags.push('Streak ended'); } if (p.streak === 5) tags.push('Five in a row'); if (p.streak % 3 === 0 && !p.strike) { p.strike = 1; if (!p.bot) this.send(p.id, { k: 'strike', v: 1 }); }
+      p.kills++; p.streak++; pts = 5; if (q.inz) { pts += 3; tags.push('Zone clear'); } if (had) { pts += 5; tags.push('Core stopped'); } if (w === 6) tags.push('Over the edge'); if (p.over > 0) tags.push('Overdrive'); if (head) { pts++; tags.push('Headshot'); } if (this.t - p.lastK < 4) { p.multi++; pts += 2; tags.push(['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Unstoppable'][Math.min(5, p.multi)]); } else p.multi = 1; p.lastK = this.t; if (end >= 4) { pts += 3; tags.push('Streak ended'); } if (p.streak === 5) tags.push('Five in a row'); if (p.streak % 3 === 0 && !p.strike) { p.strike = 1; if (!p.bot) this.send(p.id, { k: 'strike', v: 1 }); }
       p.score += pts; if (p.hp > 0) p.hp = Math.min(100, p.hp + 20);
       for (const [id, t] of q.dmgBy) { const a = this.pl.get(id); if (a && a !== p && this.t - t < 5) { a.score += 2; if (!a.bot) this.send(a.id, { k: 'assist', id: q.id }); } }
     } else q.score = Math.max(0, q.score - 2);
@@ -206,23 +212,24 @@ class Room {
   snap() {
     const ps = [], z = this.zone(); for (const p of this.pl.values()) if (p.hp > 0) ps.push({ id: p.id, x: p.s.x, y: p.s.y, z: p.s.z, a: p.s.yaw, p: p.s.pitch, w: p.s.w, f: (p.s.g ? 1 : 0) | (p.s.rel > 0 ? 2 : 0) | (p.prot > 0 ? 4 : 0) | (p.over > 0 ? 8 : 0) | (p.s.dashT > 0 ? 16 : 0) | (p.seen ? 32 : 0) | (p.sh > 0 ? 64 : 0) });
     const bk = BREAKS.pack(); let pk = 0; for (const k of this.picks) if (k.at <= 0) pk |= 1 << k.i;
-    for (const p of this.pl.values()) if (!p.bot) this.send(p.id, { k: 's', t: this.t, ps, z, pk, bk, ack: p.ack, hp: Math.max(0, p.hp), sh: p.sh, ov: p.over, resp: p.hp > 0 ? 0 : Math.max(0, p.resp), me: p.hp > 0 ? p.s : null }, 1);
+    for (const p of this.pl.values()) if (!p.bot) this.send(p.id, { k: 's', t: this.t, ps, z, pk, bk, ack: p.ack, hp: Math.max(0, p.hp), sh: p.sh, ov: p.over, resp: p.hp > 0 ? 0 : Math.max(0, p.resp), me: p.hp > 0 ? p.s : null, c: this.core || null }, 1);
   }
   // ---- bots
   think(p) {
     const b = p.bot, s = p.s, D = DIFF[this.o.diff] || DIFF[1], z = ZONES[this.zi]; b.think -= DT; let keys = 0; const ex = s.x, ey = s.y + EYE, ez = s.z;
     if (b.think <= 0) { // choose target and destination a few times a second
       b.think = .14 + Math.random() * .08; let best = null, bd = 150; const crowd = q => { let n = 0; for (const o of this.pl.values()) if (o.bot && o !== p && o.hp > 0 && o.bot.tgt === q.id) n++; return n; };
-      for (const q of this.pl.values()) if (q.hp > 0 && this.foe(p, q) && q.prot <= 0) { const dx = q.s.x - ex, dz = q.s.z - ez, d = Math.hypot(dx, dz), ang = Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)); const know = q.id === b.tgt || b.hurt === q.id && this.t - b.hurtT < 1.5; if (d > 60 || (!know && ang > 1.15 && d > 5)) continue; if (!SIM.los(ex, ey, ez, q.s.x, q.s.y + 1.45, q.s.z) && !SIM.los(ex, ey, ez, q.s.x, q.s.y + .7, q.s.z)) continue; const v = d + (q.inz ? -8 : 0) + (q.id === b.tgt ? -6 : 0) + q.hp * .05 + (q.bot || q.id === b.tgt || crowd(q) < D.gang ? 0 : 200); if (v < bd) { bd = v; best = q; } }
+      for (const q of this.pl.values()) if (q.hp > 0 && this.foe(p, q) && q.prot <= 0) { const dx = q.s.x - ex, dz = q.s.z - ez, d = Math.hypot(dx, dz), ang = Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)); const know = q.id === b.tgt || b.hurt === q.id && this.t - b.hurtT < 1.5; if (d > 60 || (!know && ang > 1.15 && d > 5)) continue; if (!SIM.los(ex, ey, ez, q.s.x, q.s.y + 1.45, q.s.z) && !SIM.los(ex, ey, ez, q.s.x, q.s.y + .7, q.s.z)) continue; const v = d + (q.inz ? -8 : 0) + (q.id === b.tgt ? -6 : 0) + (q.s.load ? -18 : 0) + q.hp * .05 + (q.bot || q.id === b.tgt || crowd(q) < D.gang ? 0 : 200); if (v < bd) { bd = v; best = q; } }
       if (best) { if (b.tgt !== best.id) { b.tgt = best.id; b.see = 0; b.ex = (Math.random() - .5) * 6 * D.err; b.ey = (Math.random() - .5) * 4 * D.err; } b.last = { x: best.s.x, y: best.s.y, z: best.s.z, t: this.t }; }
       else if (b.tgt && this.t - (b.last?.t || 0) > .6) b.tgt = null;
       if (!b.path || b.pi >= b.path.length || this.t > b.re) {
-        let g = null; const low = p.hp < 45, inz = inZone(z, s);
-        if (low || Math.random() < .12) { let dd = low ? 30 : 14; for (const k of this.picks) if (k.at <= 0 && (k.t !== 'health' || p.hp < 80) && (k.t !== 'shield' || p.sh < 40)) { const d = Math.hypot(k.x - s.x, k.z - s.z) + Math.abs(k.y - s.y) * 2; if (d < dd) { dd = d; g = NAV.nearest(k.x, k.y, k.z); } } }
+        let g = null; const low = p.hp < 45 && !s.load, inz = !this.core && inZone(z, s);
+        if (low || !s.load && Math.random() < .12) { let dd = low ? 30 : 14; for (const k of this.picks) if (k.at <= 0 && (k.t !== 'health' || p.hp < 80) && (k.t !== 'shield' || p.sh < 40)) { const d = Math.hypot(k.x - s.x, k.z - s.z) + Math.abs(k.y - s.y) * 2; if (d < dd) { dd = d; g = NAV.nearest(k.x, k.y, k.z); } } }
+        if (!g && this.core) g = CORE.goal(this, p);
         if (!g && b.trait > .72 && b.last && this.t - b.last.t < 4 && !inz) g = NAV.nearest(b.last.x, b.last.y, b.last.z);
         if (!g && !inz && b.trait > .9 && Math.random() < .4) g = NAV.reach[Math.floor(Math.random() * NAV.reach.length)];
         if (!g) { const Z = this.zt < 7 && Math.random() < .5 ? ZONES[this.zn] : z; g = Z.nodes[Math.floor(Math.random() * Z.nodes.length)]; }
-        b.path = NAV.path(NAV.nearest(s.x, s.y, s.z), g); b.pi = 1; b.re = this.t + 3 + Math.random() * 3; b.stuck = 0;
+        b.path = NAV.path(NAV.nearest(s.x, s.y, s.z), g); b.pi = 1; b.re = this.t + (this.core && !s.load ? 1.2 + Math.random() : 3 + Math.random() * 3); b.stuck = 0;
       }
     }
     if (b.sense === undefined || (b.sense -= DT) <= 0) { // what is about to blow up near me, and what could I blow up next to my target
@@ -250,7 +257,7 @@ class Room {
       const off = Math.abs(wrap(wantYaw - b.yaw)) + Math.abs(wantP - b.pitch);
       if (b.see > D.react && off < Math.max(.05, .7 / Math.max(d, 1)) && s.rel <= 0) { b.burst = (b.burst || 0) - DT; if (b.burst < -.35 / D.fire * (1.2 - D.fire)) b.burst = .25 + Math.random() * .6; if (b.burst > 0 || !W.auto) if (!(W.proj && d < 3.5)) keys |= K.FIRE; }
       b.st -= DT; if (b.st <= 0) { b.st = .3 + Math.random() * .7; b.strafe = Math.random() < .5 ? 1 : -1; if (s.g && Math.random() < .22) keys |= K.JUMP; if (Math.random() < .16 * D.dash) keys |= K.DASH; }
-      if (d < 22) { const sx = -dz / (d || 1) * b.strafe, sz = dx / (d || 1) * b.strafe, onway = b.path && b.path[b.pi] && b.path[b.pi].k; const kf = onway === 4 ? 0 : onway ? .15 : .75; const nx = mx * (1 - kf) + sx * kf, nz = mz * (1 - kf) + sz * kf; if (!SIM.hitBox(s.x + nx * .8, s.y + .55, s.z + nz * .8, .3, 1.2)) { mx = nx; mz = nz; b.stuck = Math.max(0, b.stuck - DT * .6); } else b.strafe *= -1; }
+      if (d < 22) { const sx = -dz / (d || 1) * b.strafe, sz = dx / (d || 1) * b.strafe, onway = b.path && b.path[b.pi] && b.path[b.pi].k; const kf = onway === 4 ? 0 : onway ? .15 : s.load ? .3 : .75; const nx = mx * (1 - kf) + sx * kf, nz = mz * (1 - kf) + sz * kf; if (!SIM.hitBox(s.x + nx * .8, s.y + .55, s.z + nz * .8, .3, 1.2)) { mx = nx; mz = nz; b.stuck = Math.max(0, b.stuck - DT * .6); } else b.strafe *= -1; }
     } else { b.w = this.o.only !== undefined ? this.o.only : b.w; if (s.g && b.path && b.path.length - b.pi > 9 && s.dashCd <= 0 && Math.random() < .012 * D.dash) keys |= K.DASH; if (s.ammo[s.w] < WEAPONS[s.w].mag * .5 && s.rel <= 0) keys |= K.RELOAD; }
     if (b.run) { const dx = s.x - b.run.x, dz = s.z - b.run.z, l = Math.hypot(dx, dz) || 1, bx = dx / l, bz = dz / l; for (const a of [0, .8, -.8, 1.5, -1.5]) { const c = Math.cos(a), t = Math.sin(a), nx = bx * c - bz * t, nz = bx * t + bz * c; if (!SIM.hitBox(s.x + nx, s.y + .55, s.z + nz, .3, 1.2)) { mx = nx; mz = nz; break; } } if (s.dashCd <= 0 && l < 5 && Math.random() < .1 * D.dash) keys |= K.DASH; }
     if (MAP.pit) [mx, mz, keys] = this.mind(p, mx, mz, px, pz, keys);

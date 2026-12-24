@@ -12,9 +12,9 @@ const line = (tag, text, cls) => { const e = document.createElement(tag); e.text
 
 // ---------- before the match. The match itself waits, so this only runs when nobody else is in it
 const intro = () => {
-  const P = GAME.s.P, z = ZONES[GAME.s.zone.i ?? GAME.s.zone.n], X = Math.min(24, MAP.W / 2 - 8), Z = Math.min(20, MAP.D / 2 - 8), s = P.x > 0 ? 1 : -1, q = P.z > 0 ? 1 : -1;
+  const P = GAME.s.P, core = GAME.core.on(), M = MAP.core, z = core ? { x0: M.x, x1: M.x, z0: M.z, z1: M.z } : ZONES[GAME.s.zone.i ?? GAME.s.zone.n], X = Math.min(24, MAP.W / 2 - 8), Z = Math.min(20, MAP.D / 2 - 8), s = P.x > 0 ? 1 : -1, q = P.z > 0 ? 1 : -1;
   begin({ kind: 'intro', len: 4.3, a: V3(-s * X, 15, -q * Z), b: V3(-s * X * .35 - q * 5, 11.5, -q * Z * .1), c: V3(P.x, P.y + 1.62, P.z), la: V3((z.x0 + z.x1) / 2, 1, (z.z0 + z.z1) / 2), robots: [] });
-  line('b', MAP.name); line('span', GAME.s.o.teams ? 'Two teams. Hold the zone together' : 'Every player for themselves. Hold the zone alone to score');
+  line('b', MAP.name); line('span', core ? 'Two teams, one core. Carry it into the other team\'s gate' : GAME.s.o.teams ? 'Two teams. Hold the zone together' : 'Every player for themselves. Hold the zone alone to score');
 };
 
 // ---------- after the match
