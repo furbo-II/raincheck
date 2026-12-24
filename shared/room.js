@@ -45,7 +45,8 @@ class Room {
   }
   join(name) {
     const humans = [...this.pl.values()].filter(p => !p.bot).length; if (humans >= this.o.max) return null;
-    if (this.pl.size >= this.o.max) { const b = [...this.pl.values()].filter(p => p.bot).sort((a, b) => a.score - b.score)[0]; if (b) this.remove(b.id); }
+    if (this.pl.size >= this.o.max) { const men = t => this.o.teams ? [...this.pl.values()].filter(p => !p.bot && p.team === t).length * 1e4 : 0, rank = p => men(p.team) + p.score + (this.core && this.core.by === p.id ? 1e6 : 0), b = [...this.pl.values()].filter(p => p.bot).sort((a, b) => rank(a) - rank(b))[0]; // in teams: from the side with fewer people
+      if (b) this.remove(b.id); }
     const p = this.add(String(name || 'Runner').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 14).trim() || 'Runner'); this.fill();
     this.send(p.id, { k: 'welcome', id: p.id, o: this.o, ps: this.roster(), z: this.zone(), left: this.left, state: this.state, t: this.t }); this.all({ k: 'ps', ps: this.roster() }, p.id); this.all({ k: 'msg', s: p.name + ' joined' }, p.id); return p.id;
   }
@@ -222,14 +223,14 @@ class Room {
       for (const q of this.pl.values()) if (q.hp > 0 && this.foe(p, q) && q.prot <= 0) { const dx = q.s.x - ex, dz = q.s.z - ez, d = Math.hypot(dx, dz), ang = Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)); const know = q.id === b.tgt || b.hurt === q.id && this.t - b.hurtT < 1.5; if (d > 60 || (!know && ang > 1.15 && d > 5)) continue; if (!SIM.los(ex, ey, ez, q.s.x, q.s.y + 1.45, q.s.z) && !SIM.los(ex, ey, ez, q.s.x, q.s.y + .7, q.s.z)) continue; const v = d + (q.inz ? -8 : 0) + (q.id === b.tgt ? -6 : 0) + (q.s.load ? -18 : 0) + q.hp * .05 + (q.bot || q.id === b.tgt || crowd(q) < D.gang ? 0 : 200); if (v < bd) { bd = v; best = q; } }
       if (best) { if (b.tgt !== best.id) { b.tgt = best.id; b.see = 0; b.ex = (Math.random() - .5) * 6 * D.err; b.ey = (Math.random() - .5) * 4 * D.err; } b.last = { x: best.s.x, y: best.s.y, z: best.s.z, t: this.t }; }
       else if (b.tgt && this.t - (b.last?.t || 0) > .6) b.tgt = null;
-      if (!b.path || b.pi >= b.path.length || this.t > b.re) {
+      if (!(b.esc > 0) && (!b.path || b.pi >= b.path.length || this.t > b.re)) {
         let g = null; const low = p.hp < 45 && !s.load, inz = !this.core && inZone(z, s);
         if (low || !s.load && Math.random() < .12) { let dd = low ? 30 : 14; for (const k of this.picks) if (k.at <= 0 && (k.t !== 'health' || p.hp < 80) && (k.t !== 'shield' || p.sh < 40)) { const d = Math.hypot(k.x - s.x, k.z - s.z) + Math.abs(k.y - s.y) * 2; if (d < dd) { dd = d; g = NAV.nearest(k.x, k.y, k.z); } } }
         if (!g && this.core) g = CORE.goal(this, p);
         if (!g && b.trait > .72 && b.last && this.t - b.last.t < 4 && !inz) g = NAV.nearest(b.last.x, b.last.y, b.last.z);
         if (!g && !inz && b.trait > .9 && Math.random() < .4) g = NAV.reach[Math.floor(Math.random() * NAV.reach.length)];
         if (!g) { const Z = this.zt < 7 && Math.random() < .5 ? ZONES[this.zn] : z; g = Z.nodes[Math.floor(Math.random() * Z.nodes.length)]; }
-        b.path = NAV.path(NAV.nearest(s.x, s.y, s.z), g); b.pi = 1; b.re = this.t + (this.core && !s.load ? 1.2 + Math.random() : 3 + Math.random() * 3); b.stuck = 0;
+        b.path = NAV.path(NAV.start(s.x, s.y, s.z), g); b.pi = b.path && b.path.length > 1 && Math.hypot(b.path[0].n.x - s.x, b.path[0].n.z - s.z) < .75 ? 1 : 0; if (!b.path && !(b.esc > 0)) { b.esc = .6 + Math.random(); b.ea = Math.random() * 6.3; } b.re = this.t + (this.core && !s.load ? 1.2 + Math.random() : 3 + Math.random() * 3); b.stuck = 0;
       }
     }
     if (b.sense === undefined || (b.sense -= DT) <= 0) { // what is about to blow up near me, and what could I blow up next to my target
@@ -243,9 +244,10 @@ class Room {
       if (Math.hypot(dx, dz) < (next && next.k ? .35 : .65) && Math.abs(e.n.y - s.y) < 1.2) { b.pi++; b.stuck = 0; }
       const l = Math.hypot(dx, dz) || 1; mx = dx / l; mz = dz / l; if (e.k === 1 && s.g && l < 1.35 && e.n.y > s.y + .4) keys |= K.JUMP;
       if (e.k === 3 && !s.g) { mx *= Math.min(1, l * .4); mz *= Math.min(1, l * .4); if (l < .5) mx = mz = 0; }
-      b.stuck += DT; if (b.stuck > 1.6) { keys |= K.JUMP; if (b.stuck > 2.4) { b.path = null; b.stuck = 0; } } wantYaw = Math.atan2(-mx || -1e-6, -mz || -1e-6);
+      b.stuck += DT; if (b.stuck > 1.6) { keys |= K.JUMP; if (b.stuck > 2.4) { b.path = null; b.stuck = 0; if (b.sx !== undefined && Math.hypot(s.x - b.sx, s.z - b.sz) < 1.5) { b.esc = .5 + Math.random() * .7; b.ea = Math.random() * 6.3; } b.sx = s.x; b.sz = s.z; } } wantYaw = Math.atan2(-mx || -1e-6, -mz || -1e-6);
       if (e.k === 4 && s.g && !SIM.floor(s.x + mx * .5, s.y, s.z + mz * .5, 1)) keys |= K.JUMP;
     }
+    if (b.esc > 0) { b.esc -= DT; mx = Math.sin(b.ea); mz = Math.cos(b.ea); if (s.g && Math.random() < .04) keys |= K.JUMP; } // stuck twice in one place, or no way to walk from here: a few steps anywhere
     const px = mx, pz = mz;
     if (tgt) {
       const dx = tgt.s.x - ex, dz = tgt.s.z - ez, d = Math.hypot(dx, dz), W = WEAPONS[s.w]; b.see += DT; b.wt = (b.wt || 0) - DT;
