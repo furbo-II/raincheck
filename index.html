@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <title>Raincheck</title>
 <meta name="claude:search" content="Raincheck is a first-person arena shooter in a small neon city in the rain. You play an armoured robot, carry four sci-fi weapons and fight seven bots over a capture zone that keeps moving. Runs in the browser with keyboard and mouse, trackpad, or touch on a phone; similar in feel to Quake or Unreal Tournament.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icon-180.png"><link rel="icon" href="assets/icon-192.png"><meta name="theme-color" content="#0a0714"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Raincheck">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Saira+Semi+Condensed:wght@400;500;600&display=swap">
 <script>
-const V = '1798149565';
+const V = '1798150067';
 document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
 </script>
 </head>
@@ -22,7 +23,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
   <div id="marks"></div><div id="hurtdir"></div>
   <div id="call"></div><div id="tags"></div><div id="tip" hidden></div>
   <div id="life"><div class="num" id="hp">100</div><div class="bars"><i id="shb"><u></u></i><i id="hpb"><u></u></i></div></div>
-  <div id="dash"><u></u><span>Dash</span></div>
+  <div id="dash"><u></u><span>Dash</span></div><div id="nade"><u></u><span>Grenade</span></div>
   <div id="arms"></div>
   <div id="ammo"><b id="amm">30</b><span id="wname"></span><i id="relb"><u></u></i></div>
   <canvas id="radar" width="300" height="240"></canvas>
@@ -43,6 +44,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
         <form id="joinf"><input id="code" maxlength="6" placeholder="Match code" autocomplete="off" spellcheck="false" aria-label="Match code"><button id="join">Join</button></form>
       </div>
       <p id="note" role="status"></p>
+      <p class="small" id="full" hidden>For the whole screen: tap Share in Safari, then Add to Home Screen, and start it from there.</p>
       <button class="txt" id="opt">Settings and controls</button>
     </div>
   </section>

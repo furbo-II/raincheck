@@ -2,7 +2,7 @@
 // Movement, collision, weapons and rays. The host and every client run exactly this code.
 (root => {
 const MAP = root.MAP, DT = 1 / 60;
-const K = { F: 1, B: 2, L: 4, R: 8, JUMP: 16, FIRE: 32, DASH: 64, ZOOM: 128, RELOAD: 256 };
+const K = { F: 1, B: 2, L: 4, R: 8, JUMP: 16, FIRE: 32, DASH: 64, ZOOM: 128, RELOAD: 256, NADE: 512 };
 const HW = .36, HT = 1.8, EYE = 1.62, STEP = .5, GRAV = 24;
 
 // ---- weapons. dmg per pellet, cd seconds between shots, kick = view recoil in radians
@@ -13,6 +13,7 @@ const WEAPONS = [
   { id: 'plasma', name: 'Plasma launcher', auto: 0, dmg: 88, head: 1, pellets: 0, cd: .82, mag: 4, reload: 1.9, spread: 0, bloom: 0, bloomMax: 0, range: 0, proj: { v: 34, g: 7, r: 4.2, life: 3, direct: 20, knock: 13.5 }, kick: .035, zoom: 1.25, push: 1.5 }
 ];
 const SWITCH = .32;
+const NADE = { cd: 9, fuse: 1.7, v: 17, up: 3.6, g: 19, r: 5.6, dmg: 105, knock: 12 };
 
 // ---- broad phase
 const CELL = 4, GX = 24, GZ = 20, OX = -48, OZ = -40, grid = Array.from({ length: GX * GZ }, () => []);
@@ -32,8 +33,8 @@ const blocked = (x, y, z) => hitBox(x, y, z) || rampBlocks(x, y, z);
 // is there anything to land on within d metres below
 const floor = (x, y, z, d) => { if (hitBox(x, y - d, z, .12, d + .05)) return true; const r = onRamp(x, z); return !!r && y > rampH(r, x, z) - .7; };
 
-const newPlayer = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, jumps: 0, dashCd: 0, dashT: 0, dx: 0, dz: 0, pad: 0, yaw: 0, pitch: 0, w: 0, want: 0, sw: 0, cd: 0, rel: 0, bloom: 0, ammo: WEAPONS.map(w => w.mag), lb: 0, seq: 0, coy: 0, jb: 0, db: 0, fb: 0 });
-const STATE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'g', 'jumps', 'dashCd', 'dashT', 'dx', 'dz', 'pad', 'w', 'want', 'sw', 'cd', 'rel', 'bloom', 'lb', 'seq', 'coy', 'jb', 'db', 'fb'];
+const newPlayer = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, jumps: 0, dashCd: 0, dashT: 0, dx: 0, dz: 0, pad: 0, yaw: 0, pitch: 0, w: 0, want: 0, sw: 0, cd: 0, rel: 0, bloom: 0, ammo: WEAPONS.map(w => w.mag), lb: 0, seq: 0, coy: 0, jb: 0, db: 0, fb: 0, gc: 0 });
+const STATE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'g', 'jumps', 'dashCd', 'dashT', 'dx', 'dz', 'pad', 'w', 'want', 'sw', 'cd', 'rel', 'bloom', 'lb', 'seq', 'coy', 'jb', 'db', 'fb', 'gc'];
 const copyState = (a, b) => { for (const k of STATE) a[k] = b[k]; for (let i = 0; i < 4; i++) a.ammo[i] = b.ammo[i]; return a; };
 
 // an analog stick packed into 10 bits: 4 for how far, 6 for where. x is right, y is forward
@@ -41,7 +42,7 @@ const stick = (x, y) => { const m = Math.round(Math.min(1, Math.hypot(x, y)) * 1
 // small allowances for human timing: jump just after an edge, or press jump, dash and fire slightly too early
 const COYOTE = .1, BUFFER = .13;
 // advance one command; returns bit flags for sound and effects
-const EV = { JUMP: 1, LAND: 2, DASH: 4, PAD: 8, DJUMP: 16 };
+const EV = { JUMP: 1, LAND: 2, DASH: 4, PAD: 8, DJUMP: 16, CLIMB: 32 };
 function move(p, c) {
   let ev = 0; const b = c.b, press = b & ~p.lb, sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
   let f = (b & K.F ? 1 : 0) - (b & K.B ? 1 : 0), s = (b & K.R ? 1 : 0) - (b & K.L ? 1 : 0);
@@ -53,28 +54,30 @@ function move(p, c) {
   if (p.db > 0 && p.dashCd <= 0) { p.db = 0; p.dashCd = 2.2; p.dashT = .15; if (moving) { p.dx = wx; p.dz = wz; } else { p.dx = -sy; p.dz = -cy; } ev |= EV.DASH; if (p.vy < 0) p.vy = 0; }
   if (p.dashT > 0) { p.dashT -= DT; p.vx = p.dx * 19; p.vz = p.dz * 19; if (p.dashT <= 0) { p.vx = p.dx * 9; p.vz = p.dz * 9; } }
   if (p.jb > 0) { if (p.g || p.coy > 0) { p.vy = 8.3; p.g = p.coy = p.jb = 0; p.jumps = 1; ev |= EV.JUMP; } else if (press & K.JUMP && p.jumps < 2) { p.vy = 7.9; p.jumps = 2; p.jb = 0; ev |= EV.DJUMP; } }
-  const wasG = p.g; p.vy -= GRAV * DT * (p.dashT > 0 ? .3 : 1); if (p.vy < -32) p.vy = -32;
+  let climb = 0; const wasG = p.g; p.vy -= GRAV * DT * (p.dashT > 0 ? .3 : 1); if (p.vy < -32) p.vy = -32;
   const fall = p.vy, n = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy), Math.abs(p.vz)) * DT / .25)), h = DT / n; p.g = 0;
   for (let i = 0; i < n; i++) {
     for (const ax of ['x', 'z']) {
       const v = ax === 'x' ? 'vx' : 'vz', o = p[ax]; if (!p[v]) continue; p[ax] = o + p[v] * h;
       const q = hitBox(p.x, p.y, p.z);
-      if (q) { const up = q.y1 - p.y; if ((wasG || p.g) && up <= STEP && !blocked(p.x, q.y1, p.z)) p.y = q.y1; else { p[ax] = p[v] > 0 ? q[ax + '0'] - HW : q[ax + '1'] + HW; if (Math.abs(p[ax] - o) > Math.abs(p[v] * h) + .02) p[ax] = o; p[v] = 0; } }
+      if (q) { const up = q.y1 - p.y; if ((wasG || p.g) && up <= STEP && !blocked(p.x, q.y1, p.z)) p.y = q.y1; else { if (moving && !wasG && !p.g && up > 0 && up <= 1.3 && p.vy < 5 && (ax === 'x' ? wx * p.vx : wz * p.vz) > 0 && !blocked(p.x, q.y1 + .02, p.z)) climb = Math.max(climb, up); p[ax] = p[v] > 0 ? q[ax + '0'] - HW : q[ax + '1'] + HW; if (Math.abs(p[ax] - o) > Math.abs(p[v] * h) + .02) p[ax] = o; p[v] = 0; } }
       else if (rampBlocks(p.x, p.y, p.z)) { p[ax] = o; p[v] = 0; }
     }
     const y0 = p.y; p.y += p.vy * h; const q = hitBox(p.x, p.y, p.z);
     if (q) { if (p.vy <= 0) { p.y = q.y1; p.g = 1; } else p.y = q.y0 - HT; p.vy = 0; }
     const r = onRamp(p.x, p.z); if (r && p.vy <= 0) { const t = rampH(r, p.x, p.z); if (p.y <= t + (wasG ? .3 : 0) && p.y > t - .7) { p.y = hitBox(p.x, t, p.z) ? Math.max(y0, p.y) : t; p.g = 1; p.vy = 0; } } // no headroom at the edge of a ramp: stay put instead of sinking into it
   }
+  if (climb) { p.vy = Math.max(p.vy, Math.sqrt(2 * GRAV * (climb + .12))); ev |= EV.CLIMB; } // reaching a ledge with your hands: pull yourself up
   if (wasG && !p.g && p.vy <= 0 && p.vy > -2) { for (let d = .1; d <= STEP; d += .1) if (hitBox(p.x, p.y - d, p.z)) { const q = hitBox(p.x, p.y - d, p.z); p.y = q.y1; p.g = 1; p.vy = 0; break; } }
   if (p.g) { p.jumps = 0; if (!wasG && fall < -5) ev |= EV.LAND; } else if (wasG && p.jumps === 0) p.jumps = 1;
   if (p.pad <= 0 && p.g) for (const d of MAP.pads) if (Math.abs(p.y - (d.y || 0)) < 1 && Math.abs(p.x - d.x) < .95 && Math.abs(p.z - d.z) < .95) { p.vx = d.vx; p.vy = d.vy; p.vz = d.vz; p.g = 0; p.jumps = 1; p.coy = 0; p.pad = .5; p.dashT = 0; ev |= EV.PAD; }
   p.x = Math.max(-MAP.W - 2, Math.min(MAP.W + 2, p.x)); p.z = Math.max(-MAP.D - 2, Math.min(MAP.D + 2, p.z)); if (p.y < -5 && !MAP.pit) p.y = 0;
   p.yaw = c.yaw; p.pitch = c.pitch; return ev;
 }
-// weapon timing; returns 1 when a shot leaves the barrel, 2 for a dry click, 4 when a reload starts, 8 on switch
+// weapon timing; returns 1 when a shot leaves the barrel, 2 for a dry click, 4 when a reload starts, 8 on switch, 16 when a grenade is thrown
 function weapon(p, c) {
   let r = 0; const press = c.b & ~p.lb; p.cd = Math.max(0, p.cd - DT); p.fb = press & K.FIRE ? BUFFER : Math.max(0, p.fb - DT); p.bloom = Math.max(0, p.bloom - .09 * DT * (c.b & K.FIRE ? .6 : 1.6));
+  p.gc = Math.max(0, p.gc - DT); if (press & K.NADE && p.gc <= 0) { p.gc = NADE.cd; r |= 16; }
   if (c.w !== p.w && c.w >= 0 && c.w < 4) { p.w = c.w; p.sw = SWITCH; p.rel = 0; p.bloom = 0; p.cd = Math.min(p.cd, .4); r |= 8; }
   const w = WEAPONS[p.w];
   if (p.sw > 0) p.sw -= DT;
@@ -85,6 +88,12 @@ function weapon(p, c) {
   }
   p.lb = c.b; p.seq = c.seq; return r;
 }
+// a thrown grenade: where it starts, and one step of bouncing flight (also used to draw it). Returns the speed of a bounce, 0 without one
+const throwNade = (x, y, z, yaw, pitch, vx, vz) => { const c = Math.cos(pitch), d = [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c], h = ray(x, y, z, ...d, .6, 1), k = h ? Math.max(0, h.t - .2) : .4; return { x: x + d[0] * k, y: y + d[1] * k - .05, z: z + d[2] * k, vx: d[0] * NADE.v + vx * .5, vy: d[1] * NADE.v + NADE.up, vz: d[2] * NADE.v + vz * .5 }; };
+const flyNade = (j, dt) => {
+  j.vy -= NADE.g * dt; const v = Math.hypot(j.vx, j.vy, j.vz); if (v < .05) return 0; const l = v * dt, h = ray(j.x, j.y, j.z, j.vx / v, j.vy / v, j.vz / v, l + .09, 1); if (!h) { j.x += j.vx * dt; j.y += j.vy * dt; j.z += j.vz * dt; return 0; }
+  const k = Math.max(0, h.t - .09), n = j.vx * h.nx + j.vy * h.ny + j.vz * h.nz, b = -n > 1.5 ? 1.42 : 1; j.x += j.vx / v * k; j.y += j.vy / v * k; j.z += j.vz / v * k; j.vx = (j.vx - n * b * h.nx) * .72; j.vy = (j.vy - n * b * h.ny) * (h.ny > .5 ? .9 : .72); j.vz = (j.vz - n * b * h.nz) * .72; return -n;
+};
 const rand = s => { s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d); s = Math.imul(s ^ s >>> 12, 0x297a2d39); return ((s ^ s >>> 15) >>> 0) / 4294967296; };
 // directions of every pellet for a shot; identical on host and client because it is seeded by the command number
 function pellets(w, yaw, pitch, bloom, zoom, seed) {
@@ -128,5 +137,5 @@ function rayPlayer(ox, oy, oz, dx, dy, dz, max, x, y, z) {
   if (Q > 0 && a > 1e-9) { const t = (-B - Math.sqrt(Q)) / a, yy = oy + dy * t; if (t > 0 && t < max && yy > y && yy < y + 1.42 && (!best || t < best.t)) best = { t, head: 0 }; }
   return best;
 }
-root.SIM = { remap, floor, STATE, stick, DT, K, EV, HW, HT, EYE, GRAV, WEAPONS, SWITCH, newPlayer, copyState, move, weapon, pellets, falloff, ray, los, rayPlayer, hitBox, blocked, onRamp, rampH, rand };
+root.SIM = { NADE, throwNade, flyNade, remap, floor, STATE, stick, DT, K, EV, HW, HT, EYE, GRAV, WEAPONS, SWITCH, newPlayer, copyState, move, weapon, pellets, falloff, ray, los, rayPlayer, hitBox, blocked, onRamp, rampH, rand };
 })(typeof globalThis !== 'undefined' ? globalThis : self);

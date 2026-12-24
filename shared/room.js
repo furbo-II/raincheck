@@ -19,6 +19,7 @@ const PICK = { health: 14, shield: 22, over: 50 };
 const HEAL = [5, 14]; // seconds without damage before repair starts, points a second
 const DIFF = [ // reaction s, aim error rad, turn rad/s, burst discipline; hit: share of full damage bots do to people; gang: how many bots may go for the same person
   { react: .55, err: .085, turn: 3.6, fire: .5, dash: .2, hit: .5, gang: 1 }, { react: .32, err: .048, turn: 5.5, fire: .75, dash: .5, hit: .8, gang: 2 }, { react: .18, err: .024, turn: 9, fire: .95, dash: .9, hit: 1, gang: 9 }];
+const unit = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
 const wrap = a => { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a += 6.283185; return a; };
 
 // look along the way to the zone, not at a wall
@@ -58,7 +59,7 @@ class Room {
   zone() { return { i: this.zi, n: this.zt < NEXT ? this.zn : -1, t: +this.zt.toFixed(1), s: this.zs, o: this.zo }; }
   input(id, cmds) {
     const p = this.pl.get(id); if (!p || !Array.isArray(cmds)) return;
-    for (const c of cmds.slice(0, 16)) if (c.seq > p.ack && !p.q.some(q => q.seq === c.seq) && Number.isFinite(c.yaw) && Number.isFinite(c.pitch)) p.q.push({ seq: c.seq | 0, b: c.b & 511, m: c.m & 1023, yaw: wrap(c.yaw % 6.283185), pitch: Math.max(-1.55, Math.min(1.55, c.pitch)), w: c.w & 3, t: +c.t || 0 });
+    for (const c of cmds.slice(0, 16)) if (c.seq > p.ack && !p.q.some(q => q.seq === c.seq) && Number.isFinite(c.yaw) && Number.isFinite(c.pitch)) p.q.push({ seq: c.seq | 0, b: c.b & 1023, m: c.m & 1023, yaw: wrap(c.yaw % 6.283185), pitch: Math.max(-1.55, Math.min(1.55, c.pitch)), w: c.w & 3, t: +c.t || 0 });
     p.q.sort((a, b) => a.seq - b.seq); if (p.q.length > 30) p.q.splice(0, p.q.length - 30);
   }
   // ---- time
@@ -104,14 +105,16 @@ class Room {
   // ---- one player command
   cmd(p, c) {
     if (p.s.dashT > 0) for (const b of MAP.brk) if (b.k === 'glass' && b.st < 2 && BREAKS.dist(b, p.s.x, p.s.y + .9, p.s.z) < .95) this.crack(b, 99, p.id); // a dash goes through glass
-    if (this.state !== 'play') c.b &= ~K.FIRE;
-    const ev = SIM.move(p.s, c), r = SIM.weapon(p.s, c); p.ack = c.seq; if (r & 1) this.fire(p, c);
+    if (this.state !== 'play') c.b &= ~(K.FIRE | K.NADE);
+    const ev = SIM.move(p.s, c), r = SIM.weapon(p.s, c); p.ack = c.seq; if (r & 1) this.fire(p, c); if (r & 16) this.toss(p);
     if (ev & ~EV.LAND || r & 4) this.all({ k: 'ev', id: p.id, e: ev, r: r & 4 }, p.id);
   }
   posAt(p, t) { // where a player stood at host time t
     const h = p.hist; if (!h.length || t >= h[h.length - 1].t) return p.s; if (t <= h[0].t) return h[0];
     for (let i = h.length - 1; i > 0; i--) if (h[i - 1].t <= t) { const a = h[i - 1], b = h[i], u = (t - a.t) / (b.t - a.t || 1); return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u }; } return p.s;
   }
+  toss(p) { const s = p.s, j = { id: this.pid++, by: p.id, ...SIM.throwNade(s.x, s.y + EYE, s.z, s.yaw, s.pitch, s.vx, s.vz), life: SIM.NADE.fuse, over: p.over > 0, n: 1 }; p.prot = 0; this.proj.push(j); this.all({ k: 'proj', j, by: p.id }); }
+  flyNade(j) { const v = Math.hypot(j.vx, j.vy, j.vz) || 1; for (const b of BREAKS.along(j.x, j.y, j.z, j.vx / v, j.vy / v, j.vz / v, v * DT)) if (b.k === 'glass') this.crack(b, 99, j.by); SIM.flyNade(j, DT); return (j.life -= DT) <= 0; }
   foe(a, b) { return a !== b && !(this.o.teams && a.team === b.team); }
   fire(p, c) {
     const s = p.s, w = WEAPONS[s.w], ox = s.x, oy = s.y + EYE, oz = s.z; p.prot = 0; p.fired = this.t;
@@ -148,7 +151,8 @@ class Room {
   }
   stepProj() {
     for (let i = this.proj.length - 1; i >= 0; i--) {
-      const j = this.proj[i], own = this.pl.get(j.by), P = WEAPONS[3].proj; j.vy -= P.g * DT; const v = Math.hypot(j.vx, j.vy, j.vz), d = [j.vx / v, j.vy / v, j.vz / v], len = v * DT; let t = len + 1, who = null;
+      const j = this.proj[i]; if (j.n) { if (this.flyNade(j)) { this.proj.splice(i, 1); this.all({ k: 'boom', id: j.id, x: j.x, y: j.y, z: j.z, n: 1 }); this.blast(j.x, j.y + .25, j.z, { ...SIM.NADE, direct: 0 }, j.by, null, j.over, 7, .6); } continue; }
+      const own = this.pl.get(j.by), P = WEAPONS[3].proj; j.vy -= P.g * DT; const v = Math.hypot(j.vx, j.vy, j.vz), d = [j.vx / v, j.vy / v, j.vz / v], len = v * DT; let t = len + 1, who = null;
       const h = SIM.ray(j.x, j.y, j.z, ...d, len + .1); if (h) t = h.t;
       for (const q of this.pl.values()) if (q.hp > 0 && (q.id !== j.by || j.life < P.life - .3) && !(own && this.o.teams && q.team === own.team)) { const r = SIM.rayPlayer(j.x, j.y, j.z, ...d, len + .3, q.s.x, q.s.y, q.s.z); if (r && r.t < t) { t = r.t; who = q; } }
       j.life -= DT; if (t > len && j.life > 0) { j.x += j.vx * DT; j.y += j.vy * DT; j.z += j.vz * DT; continue; }
@@ -202,6 +206,10 @@ class Room {
         b.path = NAV.path(NAV.nearest(s.x, s.y, s.z), g); b.pi = 1; b.re = this.t + 3 + Math.random() * 3; b.stuck = 0;
       }
     }
+    if (b.sense === undefined || (b.sense -= DT) <= 0) { // what is about to blow up near me, and what could I blow up next to my target
+      b.sense = .15; b.run = null; let near = 7.5; for (const o of MAP.brk) if (o.st === 1) { const d = Math.hypot(o.x - s.x, o.z - s.z); if (d < near) { near = d; b.run = o; } } for (const j of this.proj) if (j.n && j.life < 1.3) { const d = Math.hypot(j.x - s.x, j.z - s.z); if (d < Math.min(near, 6) && Math.abs(j.y - s.y) < 3) { near = d; b.run = j; } } if (b.run && D.react > .5 && (b.run.id | 0) % 2) b.run = null;
+      b.bomb = null; const e = b.tgt && this.pl.get(b.tgt); if (e && e.hp > 0) for (const o of MAP.brk) if (o.K.blast && !o.st && Math.hypot(o.x - e.s.x, o.z - e.s.z) < 3.4 && Math.abs(o.y0 - e.s.y) < 1.5 && Math.hypot(o.x - s.x, o.z - s.z) > 7 && (o.k === 'barrel' || this.brk[o.id].hp < 90)) { const h = SIM.ray(ex, ey, ez, ...unit(o.x - ex, o.y - ey, o.z - ez), 60, 1); if (h && h.b.brk === o) { b.bomb = o; break; } }
+    }
     const q = b.tgt && this.pl.get(b.tgt); let wantYaw = b.yaw, wantP = 0, mx = 0, mz = 0; const tgt = q && q.hp > 0 ? q : null;
     if (b.path && b.pi < b.path.length) {
       let e = b.path[b.pi]; let dx = e.n.x - s.x, dz = e.n.z - s.z; const next = b.path[b.pi + 1];
@@ -218,15 +226,18 @@ class Room {
       if (b.wt <= 0) { b.wt = 1.2 + Math.random() * 1.5; b.w = !this.o.arsenal && this.o.only !== undefined ? this.o.only : d < 8 ? 1 : d > 26 ? (Math.random() < .6 ? 2 : 0) : [0, 0, 3, 1, 2][Math.floor(Math.random() * (d < 14 ? 4 : 3))]; }
       let lead = W.proj ? d / W.proj.v : 0; b.ex += (Math.random() - .5) * D.err * .5 - b.ex * DT * 1.6; b.ey += (Math.random() - .5) * D.err * .35 - b.ey * DT * 1.6;
       const tx = dx + tgt.s.vx * lead, tz = dz + tgt.s.vz * lead, ty = tgt.s.y + (W.proj ? .35 : 1.12 + (this.o.diff > 1 ? .2 : 0)) - ey + (W.proj ? .5 * W.proj.g * lead * lead : 0), hd = Math.hypot(tx, tz);
-      wantYaw = Math.atan2(-tx, -tz) + b.ex; wantP = Math.atan2(ty, hd) + b.ey; const off = Math.abs(wrap(wantYaw - b.yaw)) + Math.abs(wantP - b.pitch);
+      wantYaw = Math.atan2(-tx, -tz) + b.ex; wantP = Math.atan2(ty, hd) + b.ey; if (b.bomb && !b.bomb.st && b.trait > .75 - D.fire * .6 && !W.proj) { const bx = b.bomb.x - ex, bz = b.bomb.z - ez; wantYaw = Math.atan2(-bx, -bz) + b.ex * .5; wantP = Math.atan2(b.bomb.y - ey, Math.hypot(bx, bz)) + b.ey * .5; }
+      b.nt = (b.nt ?? 4 + Math.random() * 8) - DT; if (b.nt <= 0 && s.gc <= 0 && d > 9 && d < 21 && b.see > D.react && Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)) < .15) { b.nt = [26, 10, 5][this.o.diff] + Math.random() * 10; keys |= K.NADE; wantP = b.pitch = -.12 + d * .017 + (tgt.s.y - s.y) * .03; }
+      const off = Math.abs(wrap(wantYaw - b.yaw)) + Math.abs(wantP - b.pitch);
       if (b.see > D.react && off < Math.max(.05, .7 / Math.max(d, 1)) && s.rel <= 0) { b.burst = (b.burst || 0) - DT; if (b.burst < -.35 / D.fire * (1.2 - D.fire)) b.burst = .25 + Math.random() * .6; if (b.burst > 0 || !W.auto) if (!(W.proj && d < 3.5)) keys |= K.FIRE; }
       b.st -= DT; if (b.st <= 0) { b.st = .3 + Math.random() * .7; b.strafe = Math.random() < .5 ? 1 : -1; if (s.g && Math.random() < .22) keys |= K.JUMP; if (Math.random() < .16 * D.dash) keys |= K.DASH; }
       if (d < 22) { const sx = -dz / (d || 1) * b.strafe, sz = dx / (d || 1) * b.strafe, onway = b.path && b.path[b.pi] && b.path[b.pi].k; const kf = onway === 4 ? 0 : onway ? .15 : .75; const nx = mx * (1 - kf) + sx * kf, nz = mz * (1 - kf) + sz * kf; if (!SIM.hitBox(s.x + nx * .8, s.y + .55, s.z + nz * .8, .3, 1.2)) { mx = nx; mz = nz; b.stuck = Math.max(0, b.stuck - DT * .6); } else b.strafe *= -1; }
     } else { b.w = this.o.only !== undefined ? this.o.only : b.w; if (s.g && b.path && b.path.length - b.pi > 9 && s.dashCd <= 0 && Math.random() < .012 * D.dash) keys |= K.DASH; if (s.ammo[s.w] < WEAPONS[s.w].mag * .5 && s.rel <= 0) keys |= K.RELOAD; }
+    if (b.run) { const dx = s.x - b.run.x, dz = s.z - b.run.z, l = Math.hypot(dx, dz) || 1, bx = dx / l, bz = dz / l; for (const a of [0, .8, -.8, 1.5, -1.5]) { const c = Math.cos(a), t = Math.sin(a), nx = bx * c - bz * t, nz = bx * t + bz * c; if (!SIM.hitBox(s.x + nx, s.y + .55, s.z + nz, .3, 1.2)) { mx = nx; mz = nz; break; } } if (s.dashCd <= 0 && l < 5 && Math.random() < .1 * D.dash) keys |= K.DASH; }
     if (MAP.pit) [mx, mz, keys] = this.mind(p, mx, mz, px, pz, keys);
     const tr = D.turn * DT * (tgt ? 1 : .8), dy = wrap(wantYaw - b.yaw); b.yaw = wrap(b.yaw + Math.max(-tr, Math.min(tr, dy * .22))); b.pitch += Math.max(-tr, Math.min(tr, (wantP - b.pitch) * .2));
     const f = -Math.sin(b.yaw) * mx - Math.cos(b.yaw) * mz, r = Math.cos(b.yaw) * mx - Math.sin(b.yaw) * mz; if (f > .38) keys |= K.F; if (f < -.38) keys |= K.B; if (r > .38) keys |= K.R; if (r < -.38) keys |= K.L;
-    if (keys & (K.JUMP | K.DASH) & s.lb) keys &= ~(s.lb & (K.JUMP | K.DASH));
+    keys &= ~(s.lb & (K.JUMP | K.DASH | K.NADE));
     return { seq: ++b.seq, b: keys, m: MAP.pit ? SIM.stick(r, f) : 0, yaw: b.yaw, pitch: b.pitch, w: b.w, t: 0 };
   }
   // keep a bot away from the edge: first its wish, then its way, then back to safe ground
