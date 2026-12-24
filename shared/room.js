@@ -55,7 +55,7 @@ class Room {
   zone() { return { i: this.zi, n: this.zt < NEXT ? this.zn : -1, t: +this.zt.toFixed(1), s: this.zs, o: this.zo }; }
   input(id, cmds) {
     const p = this.pl.get(id); if (!p || !Array.isArray(cmds)) return;
-    for (const c of cmds.slice(0, 16)) if (c.seq > p.ack && !p.q.some(q => q.seq === c.seq) && Number.isFinite(c.yaw) && Number.isFinite(c.pitch)) p.q.push({ seq: c.seq | 0, b: c.b & 511, yaw: wrap(c.yaw % 6.283185), pitch: Math.max(-1.55, Math.min(1.55, c.pitch)), w: c.w & 3, t: +c.t || 0 });
+    for (const c of cmds.slice(0, 16)) if (c.seq > p.ack && !p.q.some(q => q.seq === c.seq) && Number.isFinite(c.yaw) && Number.isFinite(c.pitch)) p.q.push({ seq: c.seq | 0, b: c.b & 511, m: c.m & 1023, yaw: wrap(c.yaw % 6.283185), pitch: Math.max(-1.55, Math.min(1.55, c.pitch)), w: c.w & 3, t: +c.t || 0 });
     p.q.sort((a, b) => a.seq - b.seq); if (p.q.length > 30) p.q.splice(0, p.q.length - 30);
   }
   // ---- time

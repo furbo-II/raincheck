@@ -29,23 +29,27 @@ const onRamp = (x, z, m = 0) => { for (const r of MAP.ramps) if (x > r.x0 - m &&
 const rampBlocks = (x, y, z) => { const r = onRamp(x, z, HW * .6); return r && y < rampH(r, x, z) - .6 && y + HT > r.y0; };
 const blocked = (x, y, z) => hitBox(x, y, z) || rampBlocks(x, y, z);
 
-const newPlayer = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, jumps: 0, dashCd: 0, dashT: 0, dx: 0, dz: 0, pad: 0, yaw: 0, pitch: 0, w: 0, want: 0, sw: 0, cd: 0, rel: 0, bloom: 0, ammo: WEAPONS.map(w => w.mag), lb: 0, seq: 0 });
-const STATE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'g', 'jumps', 'dashCd', 'dashT', 'dx', 'dz', 'pad', 'w', 'want', 'sw', 'cd', 'rel', 'bloom', 'lb', 'seq'];
+const newPlayer = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, jumps: 0, dashCd: 0, dashT: 0, dx: 0, dz: 0, pad: 0, yaw: 0, pitch: 0, w: 0, want: 0, sw: 0, cd: 0, rel: 0, bloom: 0, ammo: WEAPONS.map(w => w.mag), lb: 0, seq: 0, coy: 0, jb: 0, db: 0, fb: 0 });
+const STATE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'g', 'jumps', 'dashCd', 'dashT', 'dx', 'dz', 'pad', 'w', 'want', 'sw', 'cd', 'rel', 'bloom', 'lb', 'seq', 'coy', 'jb', 'db', 'fb'];
 const copyState = (a, b) => { for (const k of STATE) a[k] = b[k]; for (let i = 0; i < 4; i++) a.ammo[i] = b.ammo[i]; return a; };
 
+// an analog stick packed into 10 bits: 4 for how far, 6 for where. x is right, y is forward
+const stick = (x, y) => { const m = Math.round(Math.min(1, Math.hypot(x, y)) * 15); return m ? m << 6 | (Math.round(Math.atan2(x, y) / 6.283185 * 64) & 63) : 0; };
+// small allowances for human timing: jump just after an edge, or press jump, dash and fire slightly too early
+const COYOTE = .1, BUFFER = .13;
 // advance one command; returns bit flags for sound and effects
 const EV = { JUMP: 1, LAND: 2, DASH: 4, PAD: 8, DJUMP: 16 };
 function move(p, c) {
   let ev = 0; const b = c.b, press = b & ~p.lb, sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
   let f = (b & K.F ? 1 : 0) - (b & K.B ? 1 : 0), s = (b & K.R ? 1 : 0) - (b & K.L ? 1 : 0);
-  const l = Math.hypot(f, s) || 1; f /= l; s /= l; const wx = -sy * f + cy * s, wz = -cy * f - sy * s, moving = f || s;
-  const max = 7.6 * (b & K.ZOOM ? .62 : 1) * (p.w === 2 || p.w === 3 ? .95 : 1);
-  p.dashCd = Math.max(0, p.dashCd - DT); p.pad = Math.max(0, p.pad - DT);
+  const l = Math.hypot(f, s) || 1; f /= l; s /= l; let amt = 1; if (c.m) { const a = (c.m & 63) * Math.PI / 32; amt = (c.m >> 6) / 15; f = Math.cos(a); s = Math.sin(a); } const wx = -sy * f + cy * s, wz = -cy * f - sy * s, moving = f || s;
+  const max = 7.6 * amt * (b & K.ZOOM ? .62 : 1) * (p.w === 2 || p.w === 3 ? .95 : 1);
+  p.dashCd = Math.max(0, p.dashCd - DT); p.pad = Math.max(0, p.pad - DT); p.coy = p.g ? COYOTE : Math.max(0, p.coy - DT); p.jb = press & K.JUMP ? BUFFER : Math.max(0, p.jb - DT); p.db = press & K.DASH ? BUFFER : Math.max(0, p.db - DT);
   if (p.g && !(p.dashT > 0)) { const v = Math.hypot(p.vx, p.vz); if (v > 0) { const n = Math.max(0, v - Math.max(v, 3) * 9.5 * DT) / v; p.vx *= n; p.vz *= n; } }
   if (moving) { const add = max - (p.vx * wx + p.vz * wz); if (add > 0) { const a = Math.min(add, (p.g ? 95 : 26) * DT); p.vx += wx * a; p.vz += wz * a; } }
-  if (press & K.DASH && p.dashCd <= 0) { p.dashCd = 2.2; p.dashT = .15; if (moving) { p.dx = wx; p.dz = wz; } else { p.dx = -sy; p.dz = -cy; } ev |= EV.DASH; if (p.vy < 0) p.vy = 0; }
+  if (p.db > 0 && p.dashCd <= 0) { p.db = 0; p.dashCd = 2.2; p.dashT = .15; if (moving) { p.dx = wx; p.dz = wz; } else { p.dx = -sy; p.dz = -cy; } ev |= EV.DASH; if (p.vy < 0) p.vy = 0; }
   if (p.dashT > 0) { p.dashT -= DT; p.vx = p.dx * 19; p.vz = p.dz * 19; if (p.dashT <= 0) { p.vx = p.dx * 9; p.vz = p.dz * 9; } }
-  if (press & K.JUMP) { if (p.g) { p.vy = 8.3; p.g = 0; p.jumps = 1; ev |= EV.JUMP; } else if (p.jumps < 2) { p.vy = 7.9; p.jumps = 2; ev |= EV.DJUMP; } }
+  if (p.jb > 0) { if (p.g || p.coy > 0) { p.vy = 8.3; p.g = p.coy = p.jb = 0; p.jumps = 1; ev |= EV.JUMP; } else if (press & K.JUMP && p.jumps < 2) { p.vy = 7.9; p.jumps = 2; p.jb = 0; ev |= EV.DJUMP; } }
   const wasG = p.g; p.vy -= GRAV * DT * (p.dashT > 0 ? .3 : 1); if (p.vy < -32) p.vy = -32;
   const fall = p.vy, n = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy), Math.abs(p.vz)) * DT / .25)), h = DT / n; p.g = 0;
   for (let i = 0; i < n; i++) {
@@ -61,20 +65,20 @@ function move(p, c) {
   }
   if (wasG && !p.g && p.vy <= 0 && p.vy > -2) { for (let d = .1; d <= STEP; d += .1) if (hitBox(p.x, p.y - d, p.z)) { const q = hitBox(p.x, p.y - d, p.z); p.y = q.y1; p.g = 1; p.vy = 0; break; } }
   if (p.g) { p.jumps = 0; if (!wasG && fall < -5) ev |= EV.LAND; } else if (wasG && p.jumps === 0) p.jumps = 1;
-  if (p.pad <= 0 && p.g && p.y < 1) for (const d of MAP.pads) if (Math.abs(p.x - d.x) < .95 && Math.abs(p.z - d.z) < .95) { p.vx = d.vx; p.vy = d.vy; p.vz = d.vz; p.g = 0; p.jumps = 1; p.pad = .5; p.dashT = 0; ev |= EV.PAD; }
+  if (p.pad <= 0 && p.g && p.y < 1) for (const d of MAP.pads) if (Math.abs(p.x - d.x) < .95 && Math.abs(p.z - d.z) < .95) { p.vx = d.vx; p.vy = d.vy; p.vz = d.vz; p.g = 0; p.jumps = 1; p.coy = 0; p.pad = .5; p.dashT = 0; ev |= EV.PAD; }
   p.x = Math.max(-MAP.W - 2, Math.min(MAP.W + 2, p.x)); p.z = Math.max(-MAP.D - 2, Math.min(MAP.D + 2, p.z)); if (p.y < -5) p.y = 0;
   p.yaw = c.yaw; p.pitch = c.pitch; return ev;
 }
 // weapon timing; returns 1 when a shot leaves the barrel, 2 for a dry click, 4 when a reload starts, 8 on switch
 function weapon(p, c) {
-  let r = 0; const press = c.b & ~p.lb; p.cd = Math.max(0, p.cd - DT); p.bloom = Math.max(0, p.bloom - .09 * DT * (c.b & K.FIRE ? .6 : 1.6));
+  let r = 0; const press = c.b & ~p.lb; p.cd = Math.max(0, p.cd - DT); p.fb = press & K.FIRE ? BUFFER : Math.max(0, p.fb - DT); p.bloom = Math.max(0, p.bloom - .09 * DT * (c.b & K.FIRE ? .6 : 1.6));
   if (c.w !== p.w && c.w >= 0 && c.w < 4) { p.w = c.w; p.sw = SWITCH; p.rel = 0; p.bloom = 0; p.cd = Math.min(p.cd, .4); r |= 8; }
   const w = WEAPONS[p.w];
   if (p.sw > 0) p.sw -= DT;
   else if (p.rel > 0) { p.rel -= DT; if (p.rel <= 0) { p.rel = 0; p.ammo[p.w] = w.mag; } }
   else if (p.cd <= 0) {
     if ((press & K.RELOAD && p.ammo[p.w] < w.mag) || p.ammo[p.w] <= 0) { p.rel = w.reload; r |= 4; if (press & K.FIRE) r |= 2; }
-    else if (w.auto ? c.b & K.FIRE : c.b & K.FIRE) { p.ammo[p.w]--; p.cd = w.cd; r |= 1; }
+    else if (c.b & K.FIRE || p.fb > 0) { p.fb = 0; p.ammo[p.w]--; p.cd = w.cd; r |= 1; }
   }
   p.lb = c.b; p.seq = c.seq; return r;
 }
@@ -121,5 +125,5 @@ function rayPlayer(ox, oy, oz, dx, dy, dz, max, x, y, z) {
   if (Q > 0 && a > 1e-9) { const t = (-B - Math.sqrt(Q)) / a, yy = oy + dy * t; if (t > 0 && t < max && yy > y && yy < y + 1.42 && (!best || t < best.t)) best = { t, head: 0 }; }
   return best;
 }
-root.SIM = { DT, K, EV, HW, HT, EYE, GRAV, WEAPONS, SWITCH, newPlayer, copyState, move, weapon, pellets, falloff, ray, los, rayPlayer, hitBox, blocked, onRamp, rampH, rand };
+root.SIM = { STATE, stick, DT, K, EV, HW, HT, EYE, GRAV, WEAPONS, SWITCH, newPlayer, copyState, move, weapon, pellets, falloff, ray, los, rayPlayer, hitBox, blocked, onRamp, rampH, rand };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
