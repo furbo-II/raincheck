@@ -1,0 +1,9 @@
+// Pictures of a map from fixed places, without players. MAP=1 node dev/test/views.js /tmp/out "x,y,z,yaw,pitch;..."
+const { chromium } = require('/opt/node-tools/node_modules/playwright'), http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '..', '..'), T = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css' };
+const srv = http.createServer((q, r) => { const u = q.url.split('?')[0]; fs.readFile(path.join(root, u === '/' ? 'index.html' : u), (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': T[path.extname(u)] || 'text/html' }); r.end(d); }); }).listen(0);
+(async () => {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.on('pageerror', e => console.log(e.stack.slice(0, 400))); p.on('console', m => m.type() === 'error' && console.log(m.text().slice(0, 400)));
+  await p.addInitScript(() => { window.STOP = 1; window.STOPFLASH = 1; }); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction('window.READY||window.ERR', null, { timeout: 40000 }); await p.evaluate(m => GFX.setMap(m), +(process.env.MAP || 0)); await p.evaluate(() => { document.getElementById('menu').hidden = true; });
+  let i = 0; for (const v of process.argv[3].split(';')) { await p.evaluate(([x, y, z, a, t]) => { const f = GFX.frame; GFX.frame = () => { const c = GFX.cam; c.position.set(x, y, z); c.rotation.set(t || 0, a, 0, 'YXZ'); c.fov = 72; f(); }; DRAW(.016); GFX.frame = f; }, v.split(',').map(Number)); await p.screenshot({ path: `${process.argv[2]}-${i++}.jpg`, type: 'jpeg', quality: 85 }); }
+  await b.close(); srv.close();
+})().catch(e => { console.error(e.message); process.exit(1); });
