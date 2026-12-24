@@ -4,10 +4,9 @@
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), S = GFX.SURF, MK = GFX.MARKS, Forge = GFX.Forge, U = GFX.U, C0 = GFX.COMMON;
 const kin = (k, o) => ({ ...k, ...o });
 // ---------- shader: metal and paint lit by the baked probes, the city's reflection and passing lights
-U.uSheet = { value: null };
 const partU = () => ({ uP: { value: Array.from({ length: 12 }, () => new THREE.Matrix4()) }, uA: { value: Array.from({ length: 6 }, () => V3(.2, .2, .2)) }, uTint: { value: V3(1, 1, 1) }, uHurt: { value: 0 }, uGhost: { value: 0 }, uFogOn: { value: 1 }, uRot: { value: new THREE.Matrix3() }, uHeat: { value: 0 }, uWet: { value: 1 }, uRim: { value: .12 } });
-const vs = (parts, probe) => `attribute vec3 aCol,aUv; attribute vec4 aM; attribute vec2 aX; ${parts ? 'attribute float aPart; uniform mat4 uP[12];' : ''} ${probe ? 'attribute vec3 aL0,aL1;' : ''} varying vec3 vW; centroid varying vec3 vN,vC,vU; centroid varying vec4 vM; centroid varying vec2 vX; ${probe ? 'varying vec3 vL;' : ''}
-void main(){ ${parts ? 'mat4 P=modelMatrix*uP[int(aPart+.5)];' : 'mat4 P=modelMatrix;'} vec4 w=P*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normalize(mat3(P)*normal); vN.y*=uFlip; vC=aCol; vU=aUv; vM=aM; vX=aX; ${probe ? 'vL=aL0;' : ''} gl_Position=projectionMatrix*viewMatrix*w; }`;
+const vs = (parts, probe) => `attribute vec3 aCol,aUv; attribute vec4 aM; attribute vec2 aX; ${parts ? 'attribute float aPart; uniform mat4 uP[12];' : ''} ${probe ? 'attribute vec3 aL0;' : ''} varying vec3 vW; centroid varying vec3 vN,vC,vU; centroid varying vec4 vM; centroid varying vec2 vX; ${probe ? 'varying vec3 vL;' : ''}
+void main(){ ${parts ? 'mat4 P=modelMatrix*uP[int(aPart+.5)];' : 'mat4 P=modelMatrix;'} vec4 w=P*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normalize(mat3(P)*normal); vN.y*=uFlip; vC=${probe ? 'aCol*aCol' : 'aCol'}; vU=aUv; vM=aM${probe ? '*vec4(1.,1.,8.,0.)' : ''}; vX=aX; ${probe ? 'vL=aL0*aL0*6.;' : ''} gl_Position=projectionMatrix*viewMatrix*w; }`;
 const fs = probe => `varying vec3 vW; centroid varying vec3 vN,vC,vU; centroid varying vec4 vM; centroid varying vec2 vX; ${probe ? 'varying vec3 vL;' : 'uniform vec3 uA[6];'} uniform samplerCube uEnv; uniform sampler2D uSheet; uniform float uEnvOn; ${probe ? '' : 'uniform float uHurt,uGhost,uFogOn,uHeat,uWet,uRim; uniform vec3 uTint; uniform mat3 uRot;'}
 ${probe ? '#define TINT vec3(1.)\n#define FOG 1.\n' : '#define TINT uTint\n#define FOG uFogOn\nvec3 cube(vec3 n){ vec3 q=n*n; return (n.x>0.?uA[0]:uA[1])*q.x+(n.y>0.?uA[2]:uA[3])*q.y+(n.z>0.?uA[4]:uA[5])*q.z; }'}
 void main(){ vec3 n=normalize(vN),v=normalize(FOG>.5?uCam-vW:-vW); if(dot(n,v)<0.) n=normalize(n-v*dot(n,v)*1.02);
@@ -17,7 +16,7 @@ void main(){ vec3 n=normalize(vN),v=normalize(FOG>.5?uCam-vW:-vW); if(dot(n,v)<0
  // wear: paint chips to bare metal along edges and scratches, dirt gathers in corners
  float wear=smoothstep(.30,.62,vX.x*(.34+d.g*1.6)+d.r*vX.x*.5)*step(.03,max(al.r,max(al.g,al.b))); wear=max(wear,d.r*d.g*.55*(mark?.3:1.));
  al=mix(al,vec3(.40,.41,.44),wear*.8); met=mix(met,1.,wear); ro=mix(ro,.30,wear*.7); float dirt=smoothstep(.75,.15,ao)*.6+d.g*.55; al*=1.-dirt*.45; ro=clamp(ro+(d.g-.25)*.35+(mark?0.:(d2.r-.1)*.10),.05,1.);
- ro=max(ro,vX.x*.38); vec3 R=reflect(-v,n); ${probe ? 'vec3 L=vL*(.75+.25*n.y); vec3 Lr=vL;' : 'vec3 L=max(cube(n),vec3(.055,.055,.075)); vec3 Lr=max(cube(R),vec3(.05,.05,.07)); L*=uFogOn>.5?.72:1.25;'}
+ ro=max(ro,vX.x*.38); vec3 R=reflect(-v,n); ${probe ? 'vec3 L=max(vL,vec3(.03,.03,.045)); vec3 Lr=L;' : 'vec3 L=max(cube(n),vec3(.055,.055,.075)); vec3 Lr=max(cube(R),vec3(.05,.05,.07)); L*=uFogOn>.5?.72:1.25;'}
  float nv=max(0.,dot(n,v)); vec3 F0=mix(vec3(.045),al,met); vec3 F=F0+(max(vec3(1.-ro),F0)-F0)*pow(1.-nv,5.); vec3 env=uEnvOn>.5?textureLod(uEnv,${probe ? 'R' : 'uRot*R'},ro*6.2).rgb:Lr; float bright=dot(Lr,vec3(.33));
  vec3 spec=(env*(.25+1.5*min(bright,1.4))*1.5+Lr*.35*ro)*F*mix(1.,ao,.85);
  vec3 dl=FOG>.5?dyn(vW,n):vec3(0.); vec3 c=al*(1.-met*.85)*(L*.80*ao+dl)+spec+F0*dl*.6;
