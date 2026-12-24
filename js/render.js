@@ -9,18 +9,20 @@ const U = GFX.U = {
   uTime: { value: 0 }, uCam: { value: V3() }, uFlip: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) },
   uLight: { value: null }, uTexA: { value: null }, uTexB: { value: null }, uRoad: { value: null }, uRoof: { value: null }, uSign: { value: null }, uEnv: { value: null }, uRefl: { value: null }, uReflOn: { value: 0 }, uEnvOn: { value: 0 },
   uNL: { value: 0 }, uDL: { value: Array.from({ length: NDL }, () => new THREE.Vector4(0, -99, 0, 1)) }, uDC: { value: Array.from({ length: NDL }, () => V3()) }, uScale: { value: TEX.scale },
-  uFlash: { value: 0 }, uZone: { value: new THREE.Vector4(0, 0, 0, 0) }, uZoneC: { value: V3() }, uZoneY: { value: new THREE.Vector2(-9, 9) }
+  uFlash: { value: 0 }, uZone: { value: new THREE.Vector4(0, 0, 0, 0) }, uZoneC: { value: V3() }, uZoneY: { value: new THREE.Vector2(-9, 9) },
+  // sky: horizon, zenith, two glows near the horizon, clouds. uMist hides the depths below a rooftop map
+  uSky: { value: Array.from({ length: 5 }, () => V3()) }, uSun: { value: new THREE.Vector4(0, 1, 0, 0) }, uSunC: { value: V3() }, uMist: { value: 0 }
 };
 const COMMON = `
-uniform float uTime,uFlip,uFlash; uniform vec3 uCam; uniform vec4 uDL[${NDL}]; uniform vec3 uDC[${NDL}]; uniform int uNL;
+uniform float uTime,uFlip,uFlash; uniform vec3 uCam; uniform vec4 uDL[${NDL}]; uniform vec3 uDC[${NDL}]; uniform int uNL; uniform vec3 uSky[5],uSunC; uniform vec4 uSun; uniform float uMist;
 float h21(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 vec3 dyn(vec3 p, vec3 n){ vec3 s=vec3(0.); for(int i=0;i<${NDL};i++){ if(i>=uNL) break; vec3 d=uDL[i].xyz-p; float q=dot(d,d),r=uDL[i].w; float a=max(0.,1.-q/(r*r)); s+=uDC[i]*a*a*max(0.,dot(n,d)/sqrt(q+.02))/(1.+q*.35); } return s; }
-vec3 skyCol(vec3 d){ float y=max(d.y,0.); vec3 c=mix(vec3(.070,.030,.105),vec3(.006,.008,.024),pow(y,.45)); float a=atan(d.x,d.z); c+=vec3(.10,.03,.02)*pow(1.-y,6.)*(.5+.5*sin(a*2.+1.)); c+=vec3(.0,.05,.08)*pow(1.-y,7.)*(.5+.5*sin(a*3.+4.));
- vec2 q=d.xz/(d.y+.28)*1.3+uTime*.006; float cl=vn(q*1.4)*.6+vn(q*3.1)*.3+vn(q*7.)*.1; c+=vec3(.060,.034,.075)*smoothstep(.42,.85,cl)*smoothstep(0.,.25,d.y); return c*(1.+uFlash*5.); }
+vec3 skyCol(vec3 d){ float y=max(d.y,0.); vec3 c=mix(uSky[0],uSky[1],pow(y,.45)); float a=atan(d.x,d.z); c+=uSky[2]*pow(1.-y,6.)*(.5+.5*sin(a*2.+1.)); c+=uSky[3]*pow(1.-y,7.)*(.5+.5*sin(a*3.+4.));
+ vec2 q=d.xz/(d.y+.28)*1.3+uTime*.006; float cl=vn(q*1.4)*.6+vn(q*3.1)*.3+vn(q*7.)*.1; c+=uSky[4]*smoothstep(.42,.85,cl)*smoothstep(0.,.25,d.y); if(uSun.w>.5){ float s=max(0.,dot(d,uSun.xyz)); c+=uSunC*(pow(s,900.)*9.+pow(s,60.)*.35+pow(s,7.)*.12); } return c*(1.+uFlash*5.); }
 // the sky near the horizon without clouds, cheap enough to run for every fogged pixel
-vec3 fogCol(vec3 d){ vec3 c=mix(vec3(.070,.030,.105),vec3(.006,.008,.024),pow(d.y,.45)); vec2 q=d.xz/sqrt(max(dot(d.xz,d.xz),1e-4)); float s2=2.*q.x*q.y,c2=q.y*q.y-q.x*q.x,s3=q.x*(3.-4.*q.x*q.x),c3=q.y*(4.*q.y*q.y-3.); float h=1.-d.y,h2=h*h,h6=h2*h2*h2; c+=vec3(.10,.03,.02)*h6*(.5+.5*(s2*.5403+c2*.8415)); c+=vec3(0.,.05,.08)*h6*h*(.5-.5*(s3*.6536+c3*.7568)); return c*(1.+uFlash*5.); }
-vec3 fogIt(vec3 c, vec3 w){ vec3 d=w-uCam; float l=length(d); d/=max(l,.001); float f=1.-exp(-l*.0078-max(0.,l-60.)*.006); f*=1.-smoothstep(10.,60.,w.y)*.35; return mix(c,fogCol(vec3(d.x,abs(d.y)*.25,d.z))*1.15,f); }
+vec3 fogCol(vec3 d){ vec3 c=mix(uSky[0],uSky[1],pow(d.y,.45)); vec2 q=d.xz/sqrt(max(dot(d.xz,d.xz),1e-4)); float s2=2.*q.x*q.y,c2=q.y*q.y-q.x*q.x,s3=q.x*(3.-4.*q.x*q.x),c3=q.y*(4.*q.y*q.y-3.); float h=1.-d.y,h2=h*h,h6=h2*h2*h2; c+=uSky[2]*h6*(.5+.5*(s2*.5403+c2*.8415)); c+=uSky[3]*h6*h*(.5-.5*(s3*.6536+c3*.7568)); if(uSun.w>.5) c+=uSunC*.12*pow(max(0.,dot(d,uSun.xyz)),7.); return c*(1.+uFlash*5.); }
+vec3 fogIt(vec3 c, vec3 w){ vec3 d=w-uCam; float l=length(d); d/=max(l,.001); float f=1.-exp(-l*.0078-max(0.,l-60.)*.006); f*=1.-smoothstep(10.,60.,w.y)*.35; if(uMist>.5) f=mix(f,1.,smoothstep(-3.,-24.,w.y)); return mix(c,fogCol(vec3(d.x,abs(d.y)*.25,d.z))*1.15,f); }
 `;
 GFX.mat = {};
 const mk = (name, vs, fs, o = {}, extra = {}) => GFX.mat[name] = new THREE.ShaderMaterial({ uniforms: Object.assign({}, U, extra), vertexShader: COMMON + vs, fragmentShader: COMMON + fs, ...o });
@@ -78,10 +80,9 @@ const makeMarks = (W, cap = 220) => {
   GFX.decal.clear = () => { c.fill(-99); C.needsUpdate = true; };
 };
 // ---------- small signs of life: steam from street vents, traffic between the towers, patrol drones
-const VENTS = [[-10.6, .02, -5.4], [8.4, .02, 3.2], [-29, .02, -8], [30.4, .02, 6], [-2.6, .02, 21.6], [15.6, .02, -23], [-20, .02, 23.6]];
 GFX.life = t => {
   const S = GFX.sp, h = n => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
-  VENTS.forEach((v, k) => { for (let i = 0; i < 6; i++) { const f = (t * .23 + i / 6 + h(k)) % 1, n = Math.floor(t * .23 + i / 6 + h(k)) * 7 + i + k * 31; S.add(v[0] + (h(n) - .5) * .4 + f * f * 1.1, v[1] + .15 + f * 2.7, v[2] + (h(n + 3) - .5) * .4 + f * .4, .28 + f * 1.0, [.22, .20, .27], (1 - f) * Math.min(1, f * 7) * .75, .22, 1, h(n) * 6); } });
+  MAP.vents.forEach((v, k) => { for (let i = 0; i < 6; i++) { const f = (t * .23 + i / 6 + h(k)) % 1, n = Math.floor(t * .23 + i / 6 + h(k)) * 7 + i + k * 31; S.add(v[0] + (h(n) - .5) * .4 + f * f * 1.1, v[1] + .15 + f * 2.7, v[2] + (h(n + 3) - .5) * .4 + f * .4, .28 + f * 1.0, [.22, .20, .27], (1 - f) * Math.min(1, f * 7) * .75, .22, 1, h(n) * 6); } });
   for (let n = 0; n < 26; n++) { const lane = n % 4, f = ((t * (.018 + lane * .004) + n * .137) % 1) * 2 - 1, d = lane & 1 ? -1 : 1, y = 27 + lane * 6 + h(n) * 2, X = lane < 2 ? f * 90 * d : (lane === 2 ? -44 : 46), Z = lane < 2 ? (lane ? 44 : -46) : f * 90 * d, L = 4.5 * d, c = n % 3 ? [1, .16, .12] : [.8, .9, 1]; S.add(X, y, Z, .8, c, 1.1); S.beam(lane < 2 ? X - L : X, y, lane < 2 ? Z : Z - L, X, y, Z, .16, c, 1.2, 1); }
   for (let k = 0; k < 3; k++) { const a = t * (.10 + k * .03) * (k & 1 ? -1 : 1) + k * 2.1, x = Math.sin(a) * (17 + k * 5), z = Math.cos(a * 1.3) * (12 + k * 3), y = 11.5 + k * 1.6 + Math.sin(t * .8 + k) * .5, D = GFX.drones[k]; D.position.set(x, y, z); D.rotation.set(0, a * 1.2 + 1.5, Math.sin(t + k) * .12); const on = (t * 1.1 + k * .3) % 1 < .12; if (on) S.add(x, y - .22, z, .9, [1, .15, .12], 2); S.beam(x, y - .15, z, x + Math.sin(t * .5 + k) * 2.5, y - 5.5, z + Math.cos(t * .4 + k) * 2.5, .55, [.35, .6, 1], .10); S.add(x, y - .1, z, .5, [.5, .8, 1], .9); }
 };
@@ -176,8 +177,8 @@ class Sprites {
 }
 
 // ---------- the city
-const cityGeo = () => {
-  const p = [], n = [], t = [], m = [], u = [], l = [], { faces, AW, AH } = FACES; faces.forEach((f, i) => {
+const cityGeo = keep => {
+  const p = [], n = [], t = [], m = [], u = [], l = [], { faces, AW, AH } = FACES; faces.forEach((f, i) => { if (!keep(f)) return;
     const seed = Math.round(Math.abs(f.n[0]) > .5 ? f.o[0] * 3 + f.o[2] * .1 : f.o[2] * 3 + f.o[0] * .1), fl = Math.abs(f.n[1]) > .5, vs = [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]; const list = f.tri ? (f.up ? [[0, 0], [1, 0], [1, 1]] : [[0, 0], [1, 0], [0, 1]]) : vs; const flip = f.tri && ((f.u[0] ? f.n[2] < 0 : f.n[0] > 0));
     const ud = f.u.map(q => q / f.U); for (const [s, r] of flip ? [list[0], list[2], list[1]] : list) { const q = [0, 1, 2].map(k => f.o[k] + f.u[k] * s + f.v[k] * r); p.push(...q); n.push(...f.n); t.push(...f.tint); m.push(f.mat, seed, f.far); if (fl) u.push(q[0], -q[2]); else u.push(ud[0] * q[0] + ud[2] * q[2], q[1]); l.push((f.ax + .5 + s * (f.w - 1)) / AW, (f.ay + .5 + r * (f.h - 1)) / AH); }
   });
@@ -186,12 +187,11 @@ const cityGeo = () => {
 const signGeo = () => { const p = [], c = [], u = [], s = []; MAP.signs.forEach((q, i) => { const r = { s: [1, 0, 0, 1], n: [-1, 0, 0, -1], e: [0, -1, 1, 0], w: [0, 1, -1, 0] }[q.face], X = q.w / 2, Y = q.h / 2; for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { p.push(q.x + r[0] * (a - .5) * q.w + r[2] * .03, q.y + (b - .5) * q.h, q.z + r[1] * (a - .5) * q.w + r[3] * .03); c.push(...q.col); u.push(a, b); s.push(q.cell & 3, q.cell >> 2, i, q.y < 5 ? 1 : .55); } }); const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', p, 3], ['aCol', c, 3], ['aU', u, 2], ['aS', s, 4]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); return g; };
 // light panels, bridge strips and cables: plain glowing or dark shapes
 const glowGeo = () => { const b = new Build(); for (const l of MAP.lamps) { b.box(l.x, l.y - .02 + (l.post ? .08 : .02), l.z, l.w, .05, l.d, l.col.map(c => c * (l.post ? 3.2 : 2.6))); if (l.post) b.box(l.x, l.y + .14, l.z, l.w + .12, .08, l.d + .12, [.03, .03, .04]); }
-  const S = (x0, y, z0, x1, z1, c, k = 2.2) => b.box((x0 + x1) / 2, y, (z0 + z1) / 2, Math.max(.05, Math.abs(x1 - x0)), .05, Math.max(.05, Math.abs(z1 - z0)), c.map(v => v * k)), y = MAP.UP - .2, C = [.1, .85, 1], P = [1, .12, .55], O = [1, .42, .08], G = [.2, 1, .45];
-  S(-13.8, y, -10.97, 9.6, -10.97, C); S(-13.8, y, -14.23, 9.6, -14.23, C); S(10.57, y, -8, 10.57, 8, O); S(14.03, y, -8, 14.03, 8, O); S(-25.03, y, -7.8, -25.03, 8.8, G); S(-21.77, y, -7.8, -21.77, 8.8, G); S(14, y, 7.97, 29, 7.97, C); S(-27.2, y, 8.77, -25, 8.77, P); S(-21.8, y, 8.77, -11.8, 8.77, P); S(-11.77, y, 8.8, -11.77, 20.2, P); S(-28.2, y, -7.77, -25, -7.77, O); S(-21.8, y, -7.77, -13.8, -7.77, O); S(-13.77, y, -11, -13.77, -7.8, O);
-  for (const [x, z, X, Z, h] of [[-13.8, -9, -9, -28, 9], [10, -27, 14, -13, 10], [-28, 3, -36, 8, 8], [29, 4, 36, -6, 9], [-12, 26, -3, 16, 9]]) for (let k = 0; k < 2; k++) { let a = null; for (let i = 0; i <= 10; i++) { const t = i / 10, q = [x + (X - x) * t + k * .3, h + k * .4 - Math.sin(t * 3.1416) * 1.3, z + (Z - z) * t]; if (a) { const L = Math.hypot(q[0] - a[0], q[1] - a[1], q[2] - a[2]); b.push((a[0] + q[0]) / 2, (a[1] + q[1]) / 2, (a[2] + q[2]) / 2, Math.asin((q[1] - a[1]) / L), Math.atan2(-(q[0] - a[0]), -(q[2] - a[2]))); b.box(0, 0, 0, .03, .03, L, [.012, .012, .018]); b.pop(); } a = q; } }
-  for (const d of MAP.pads) { b.cyl(d.x, .0, .10, d.z, .98, .90, 20, [.06, .07, .08]); b.cyl(d.x, .10, .115, d.z, .72, .72, 20, G.map(v => v * 1.5)); b.cyl(d.x, .115, .13, d.z, .56, .56, 20, [.05, .06, .07]); }
+  const S = (x0, y, z0, x1, z1, c, k = 2.2) => b.box((x0 + x1) / 2, y, (z0 + z1) / 2, Math.max(.05, Math.abs(x1 - x0)), .05, Math.max(.05, Math.abs(z1 - z0)), c.map(v => v * k)), G = [.2, 1, .45]; for (const q of MAP.strips) S(...q);
+  for (const [x, z, X, Z, h] of MAP.cables) for (let k = 0; k < 2; k++) { let a = null; for (let i = 0; i <= 10; i++) { const t = i / 10, q = [x + (X - x) * t + k * .3, h + k * .4 - Math.sin(t * 3.1416) * 1.3, z + (Z - z) * t]; if (a) { const L = Math.hypot(q[0] - a[0], q[1] - a[1], q[2] - a[2]); b.push((a[0] + q[0]) / 2, (a[1] + q[1]) / 2, (a[2] + q[2]) / 2, Math.asin((q[1] - a[1]) / L), Math.atan2(-(q[0] - a[0]), -(q[2] - a[2]))); b.box(0, 0, 0, .03, .03, L, [.012, .012, .018]); b.pop(); } a = q; } }
+  for (const d of MAP.pads) { const y = d.y || 0; b.cyl(d.x, y, y + .10, d.z, .98, .90, 20, [.06, .07, .08]); b.cyl(d.x, y + .10, y + .115, d.z, .72, .72, 20, G.map(v => v * 1.5)); b.cyl(d.x, y + .115, y + .13, d.z, .56, .56, 20, [.05, .06, .07]); }
   return b.geo(); };
-const shaftGeo = () => { const p = [], n = [], c = [], k = []; const cone = (x, y, z, r0, r1, h, col, s) => { for (let i = 0; i < 20; i++) { const P = (j, r, yy) => [x + Math.cos(j / 20 * 6.2832) * r, yy, z + Math.sin(j / 20 * 6.2832) * r], N = j => [Math.cos(j / 20 * 6.2832), .2, Math.sin(j / 20 * 6.2832)], q = [[P(i, r0, y), N(i), 1], [P(i, r1, y - h), N(i), 0], [P(i + 1, r1, y - h), N(i + 1), 0], [P(i, r0, y), N(i), 1], [P(i + 1, r1, y - h), N(i + 1), 0], [P(i + 1, r0, y), N(i + 1), 1]]; for (const [a, b, e] of q) { p.push(...a); n.push(...b); c.push(...col.map(v => v * s)); k.push(e); } } }; for (const l of MAP.lamps) if (l.post) cone(l.x, l.y - .02, l.z, .6, 2.6, 4.9, l.col, .20); for (const d of MAP.pads) cone(d.x, 2.6, d.z, .9, .8, 2.5, [.2, 1, .45], .001); const g = new THREE.BufferGeometry(); for (const [a, b, m] of [['position', p, 3], ['normal', n, 3], ['aCol', c, 3], ['aK', k, 1]]) g.setAttribute(a, new THREE.Float32BufferAttribute(b, m)); return g; };
+const shaftGeo = () => { const p = [], n = [], c = [], k = []; const cone = (x, y, z, r0, r1, h, col, s) => { for (let i = 0; i < 20; i++) { const P = (j, r, yy) => [x + Math.cos(j / 20 * 6.2832) * r, yy, z + Math.sin(j / 20 * 6.2832) * r], N = j => [Math.cos(j / 20 * 6.2832), .2, Math.sin(j / 20 * 6.2832)], q = [[P(i, r0, y), N(i), 1], [P(i, r1, y - h), N(i), 0], [P(i + 1, r1, y - h), N(i + 1), 0], [P(i, r0, y), N(i), 1], [P(i + 1, r1, y - h), N(i + 1), 0], [P(i + 1, r0, y), N(i + 1), 1]]; for (const [a, b, e] of q) { p.push(...a); n.push(...b); c.push(...col.map(v => v * s)); k.push(e); } } }; for (const l of MAP.lamps) if (l.post) cone(l.x, l.y - .02, l.z, .6, 2.6, 4.9, l.col, .20); for (const d of MAP.pads) cone(d.x, (d.y || 0) + 2.6, d.z, .9, .8, 2.5, [.2, 1, .45], .001); const g = new THREE.BufferGeometry(); for (const [a, b, m] of [['position', p, 3], ['normal', n, 3], ['aCol', c, 3], ['aK', k, 1]]) g.setAttribute(a, new THREE.Float32BufferAttribute(b, m)); return g; };
 const carGeo = () => { const b = new Build(), A = Array.from({ length: 6 }, () => V3()); for (const q of MAP.boxes) if (q.car) { const X = q.x1 - q.x0, Z = q.z1 - q.z0, along = Z > X, x = (q.x0 + q.x1) / 2, z = (q.z0 + q.z1) / 2, s0 = b.p.length / 3; b.push(x, q.y0, z, 0, along ? 0 : Math.PI / 2); const C = q.tint.map(v => v * 1.6), K = [.02, .022, .03], T = [.05, .055, .07];
     b.box(0, .52, 0, 2.05, .46, 4.3, C, 0, .28, .95, .96); b.box(0, .98, .25, 1.72, .50, 2.3, K, 0, .3, .78, .66); b.box(0, 1.24, .28, 1.2, .04, 1.3, C, 0, .1); b.box(0, .30, 0, 1.7, .16, 3.7, T, 0, .2); for (const sx of [1, -1]) { b.box(sx * .72, .60, -2.12, .42, .07, .08, [2.6, 2.7, 3.2], 1); b.box(sx * .66, .64, 2.10, .60, .06, .08, [3.2, .12, .10], 1); b.box(sx * .86, .24, 0, .05, .04, 3.2, [.1, .7, 1.1], 1); for (const sz of [1.35, -1.35]) b.box(sx * .82, .24, sz, .34, .30, .74, T, 0, .1); }
     b.pop(); GFX.probe(x, q.y0 + 1.2, z, A); for (let i = s0; i < b.p.length / 3; i++) if (!b.g[i]) { const nx = b.n[i * 3], ny = b.n[i * 3 + 1], nz = b.n[i * 3 + 2], a = A[nx > 0 ? 0 : 1], u = A[ny > 0 ? 2 : 3], w = A[nz > 0 ? 4 : 5]; ['x', 'y', 'z'].forEach((k, j) => { b.c[i * 3 + j] *= Math.max(.07, a[k] * nx * nx + u[k] * ny * ny + w[k] * nz * nz) * .7; }); } } return b.geo(); };
@@ -222,19 +222,29 @@ void main(){ vec2 c=v-.5; float r=length(c*vec2(1.,.8)); vec2 o=c*r*r*(.006+hurt
 // ---------- set-up and frame
 GFX.init = async (canvas, progress = () => { }) => {
   const r = GFX.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; THREE.ColorManagement.enabled = false;
-  progress(.1, 'Loading city light'); const img = await new Promise((ok, no) => new THREE.TextureLoader().load(BAKED.light, ok, undefined, no)); img.flipY = false; img.minFilter = img.magFilter = THREE.LinearFilter; img.generateMipmaps = false; U.uLight.value = img;
-  const pb = Uint8Array.from(atob(BAKED.probes), c => c.charCodeAt(0)); PR = new Float32Array(pb.length); for (let i = 0; i < pb.length; i++) PR[i] = (pb[i] / 255) ** 2 * 6;
-  progress(.4, 'Painting surfaces'); await new Promise(q => setTimeout(q, 20)); try { await Promise.race([document.fonts.load('800 40px "Big Shoulders Display"'), new Promise(q => setTimeout(q, 2500))]); } catch { }
-  [U.uTexA.value, U.uTexB.value] = TEX.make(); [U.uRoad.value, U.uRoof.value] = TEX.ground(); U.uSign.value = TEX.signs(); progress(.8, 'Building the district'); await new Promise(q => setTimeout(q, 20));
+  progress(.1, 'Painting surfaces'); await new Promise(q => setTimeout(q, 20)); try { await Promise.race([document.fonts.load('800 40px "Big Shoulders Display"'), new Promise(q => setTimeout(q, 2500))]); } catch { }
+  [U.uTexA.value, U.uTexB.value] = TEX.make(); U.uSign.value = TEX.signs();
   const sc = GFX.scene = new THREE.Scene(), W = GFX.world = new THREE.Group(); sc.add(W); GFX.cam = new THREE.PerspectiveCamera(80, 1, .05, 260);
   const mesh = (g, m, o = 0) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = o; W.add(q); return q; };
-  mesh(new THREE.IcosahedronGeometry(1, 3), GFX.mat.sky, 5); mesh(cityGeo(), GFX.mat.city); mesh(signGeo(), GFX.mat.sign, 1); mesh(glowGeo(), GFX.mat.glow, 1); mesh(carGeo(), GFX.mat.solid, 1); GFX.shafts = mesh(shaftGeo(), GFX.mat.shaft, 8); GFX.holo = mesh(holoGeo(), GFX.mat.holo, 8);
+  mesh(new THREE.IcosahedronGeometry(1, 3), GFX.mat.sky, 5); GFX.holo = mesh(holoGeo(), GFX.mat.holo, 8);
   { const p = [], u = []; const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; for (const [s, h] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { p.push(a[0] + (b[0] - a[0]) * s, h, a[1] + (b[1] - a[1]) * s); u.push((i + s) * 4, h); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aU', new THREE.Float32BufferAttribute(u, 2)); GFX.zone = mesh(g, GFX.mat.zone, 8); GFX.zone.visible = false; }
   GFX.sp = new Sprites(W, 2900); makeMarks(W); { const g = droneGeo(); GFX.drones = [0, 1, 2].map(() => mesh(g, GFX.mat.solid, 1)); } GFX.rain = makeRain(sc, 2600); GFX.post = new Post(r);
   GFX.vscene = new THREE.Scene(); GFX.vcam = new THREE.PerspectiveCamera(54, 1, .01, 10);
-  // one reflection cube for everything that is not the road
-  const ct = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cc = new THREE.CubeCamera(.1, 260, ct); cc.position.set(-2, 3.2, 8.4); U.uCam.value.copy(cc.position); GFX.rain.visible = false; sc.add(cc); cc.update(r, sc); sc.remove(cc); GFX.rain.visible = true; U.uEnv.value = ct.texture; U.uEnvOn.value = 1;
-  GFX.q = { scale: 1, refl: 1, rain: 1 }; GFX.resize();
+  GFX.envT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  GFX.q = { scale: 1, refl: 1, rain: 1 }; GFX.resize(); await GFX.setMap(MAP.id, (p, t) => progress(.6 + p * .4, t));
+};
+// everything that belongs to one map. Runs again when a match uses another one; anything map-specific must be built and freed here
+const FIRST_SKY = [[.070, .030, .105], [.006, .008, .024], [.10, .03, .02], [0, .05, .08], [.060, .034, .075]];
+let built = -1; GFX.setMap = async (id, progress = () => { }) => {
+  useMap(id); if (built === MAP.id) return; const pause = () => new Promise(q => setTimeout(q, 20)); progress(0, 'Loading city light'); await pause();
+  const B = await MAP.light(), img = await new Promise((ok, no) => new THREE.TextureLoader().load(B.light, ok, undefined, no)); img.flipY = false; img.minFilter = img.magFilter = THREE.LinearFilter; img.generateMipmaps = false;
+  const pb = Uint8Array.from(atob(B.probes), c => c.charCodeAt(0)); PR = new Float32Array(pb.length); for (let i = 0; i < pb.length; i++) PR[i] = (pb[i] / 255) ** 2 * 6;
+  progress(.5, 'Building ' + MAP.name); await pause(); for (const k of ['uLight', 'uRoad', 'uRoof']) U[k].value?.dispose(); U.uLight.value = img; [U.uRoad.value, U.uRoof.value] = TEX.ground();
+  U.uSky.value.forEach((v, i) => v.set(...(MAP.sky || FIRST_SKY)[i])); const sun = MAP.sun; U.uSun.value.set(...(sun ? sun.dir : [0, 1, 0]), sun ? 1 : 0); U.uSunC.value.set(...(sun ? sun.col : [0, 0, 0])); U.uMist.value = MAP.pit ? 1 : 0;
+  if (GFX.city) { GFX.world.remove(GFX.city); for (const m of GFX.city.children) m.geometry.dispose(); } const C = GFX.city = new THREE.Group(); GFX.world.add(C); const add = (g, m, o = 0) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = o; C.add(q); return q; };
+  add(cityGeo(f => !f.low), GFX.mat.city); GFX.low = add(cityGeo(f => f.low), GFX.mat.city); add(signGeo(), GFX.mat.sign, 1); add(glowGeo(), GFX.mat.glow, 1); add(carGeo(), GFX.mat.solid, 1); GFX.shafts = add(shaftGeo(), GFX.mat.shaft, 8); GFX.holo.visible = !!MAP.holo;
+  GFX.decal.clear(); // one reflection cube for everything that is not the road
+  const cc = new THREE.CubeCamera(.1, 260, GFX.envT); cc.position.set(...MAP.env); U.uCam.value.copy(cc.position); U.uEnv.value = null; U.uEnvOn.value = U.uReflOn.value = 0; GFX.rain.visible = false; GFX.scene.add(cc); cc.update(GFX.r, GFX.scene); GFX.scene.remove(cc); U.uEnv.value = GFX.envT.texture; U.uEnvOn.value = 1; built = MAP.id; progress(1, 'Ready');
 };
 GFX.resize = () => { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 1.5) * GFX.q.scale; GFX.r.setPixelRatio(1); GFX.r.setSize(Math.max(2, w * d | 0), Math.max(2, h * d | 0), false); const W = GFX.r.domElement.width, H = GFX.r.domElement.height; GFX.post.size(W, H, d <= 1.1 ? 4 : 2); U.uRes.value.set(W, H); GFX.refl?.dispose(); GFX.refl = new THREE.WebGLRenderTarget(W / 2 | 0, H / 2 | 0, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); U.uRefl.value = GFX.refl.texture; GFX.cam.aspect = GFX.vcam.aspect = w / h; };
 // dynamic lights for this frame
@@ -242,8 +252,8 @@ let nl = 0; GFX.lightsBegin = () => { nl = U.uNL.value = 0; for (let i = 0; i < 
 GFX.frame = () => {
   const r = GFX.r, c = GFX.cam; c.updateProjectionMatrix(); c.updateMatrixWorld(); U.uCam.value.copy(c.position); GFX.holo.rotation.y = U.uTime.value * .4;
   if (GFX.q.refl && c.position.y < 14) { // draw the city upside down, then let the wet road show it
-    U.uFlip.value = -1; U.uReflOn.value = 0; U.uRefl.value = null; GFX.world.scale.y = -1; GFX.world.updateMatrixWorld(true); GFX.rain.visible = false; r.setRenderTarget(GFX.refl); r.clear(); r.render(GFX.scene, c); GFX.world.scale.y = 1; GFX.world.updateMatrixWorld(true); U.uFlip.value = 1; U.uRefl.value = GFX.refl.texture; U.uReflOn.value = 1;
+    U.uFlip.value = -1; U.uReflOn.value = 0; U.uRefl.value = null; GFX.world.scale.y = -1; GFX.world.updateMatrixWorld(true); GFX.rain.visible = GFX.low.visible = false; r.setRenderTarget(GFX.refl); r.clear(); r.render(GFX.scene, c); GFX.world.scale.y = 1; GFX.world.updateMatrixWorld(true); U.uFlip.value = 1; U.uRefl.value = GFX.refl.texture; U.uReflOn.value = 1;
   } else U.uReflOn.value = 0;
-  GFX.rain.visible = GFX.q.rain > 0; r.setRenderTarget(GFX.post.a); r.clear(); r.render(GFX.scene, c); if (GFX.vscene.visible) { r.clearDepth(); GFX.vcam.updateProjectionMatrix(); r.render(GFX.vscene, GFX.vcam); } GFX.post.finish();
+  GFX.low.visible = true; GFX.rain.visible = GFX.q.rain > 0 && MAP.rain !== false; r.setRenderTarget(GFX.post.a); r.clear(); r.render(GFX.scene, c); if (GFX.vscene.visible) { r.clearDepth(); GFX.vcam.updateProjectionMatrix(); r.render(GFX.vscene, GFX.vcam); } GFX.post.finish();
 };
 }

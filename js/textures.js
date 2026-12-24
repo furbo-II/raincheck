@@ -37,13 +37,15 @@ TEX.make = () => {
 TEX.ground = () => {
   const c = cv(1840, 1520), g = c.getContext('2d'), S = 20, X = x => (x + 46) * S, Z = z => (z + 38) * S; g.clearRect(0, 0, c.width, c.height);
   const P = (col, x, z, w, d) => { g.fillStyle = col; g.fillRect(X(x), Z(z), w * S, d * S); }, W = 'rgba(215,220,230,.62)', Y = 'rgba(235,170,50,.62)';
+  if (MAP.paint) MAP.paint({ g, P, X, Z, S, W, Y }); else {
   for (let x = -34; x < 34; x += 3) { P(W, x, -24.1, 1.6, .16); P(W, x, 25.4, 1.6, .16); } for (let z = -21; z < 21; z += 3) { P(W, -31.5, z, .16, 1.6); P(W, 30.6, z, .16, 1.6); }
   for (let i = 0; i < 8; i++) { P(W, -11 + i * .9, -21.4, .5, 3.4); P(W, -11.8, -4 + i * .9, 2.2, .5); P(W, 15 + i * .9, 23.4, .5, 3.2); P(W, 24.6, -9 + i * .9, 2.6, .5); }
   g.strokeStyle = Y; g.lineWidth = 3; g.strokeRect(X(-9), Z(-7), 18 * S, 14 * S); g.beginPath(); g.arc(X(0), Z(0), 4.2 * S, 0, 7); g.stroke(); g.beginPath(); g.arc(X(0), Z(0), 4.6 * S, 0, 7); g.stroke();
   for (let i = 0; i < 6; i++) { P(W, 13.4 + i * 2.5, 9.4, .12, 4.6); P(W, 13.4 + i * 2.5, 15.6, .12, 4.6); }
   g.fillStyle = Y; g.font = `800 ${3.2 * S}px "Big Shoulders Display",Impact,sans-serif`; g.textAlign = 'center'; for (const [t, x, z, a] of [['SLOW', -20, -23, 0], ['07', 0, 23.6, 0], ['BUS', 31, -12, 1.57], ['SLOW', -31.4, 14, -1.57]]) { g.save(); g.translate(X(x), Z(z)); g.rotate(a); g.fillText(t, 0, 0); g.restore(); }
-  for (const d of MAP.pads) { g.strokeStyle = 'rgba(70,255,140,.95)'; g.lineWidth = 5; g.beginPath(); g.arc(X(d.x), Z(d.z), 1 * S, 0, 7); g.stroke(); }
   for (const [x, z] of [[-6, -17], [11, 3], [-29, -6], [27, 14], [-8, 21], [24, -23], [2, 9]]) { g.fillStyle = 'rgba(14,15,20,.85)'; g.beginPath(); g.arc(X(x), Z(z), .55 * S, 0, 7); g.fill(); g.strokeStyle = 'rgba(120,125,140,.7)'; g.lineWidth = 2; g.stroke(); }
+  }
+  for (const d of MAP.pads) if (!d.y) { g.strokeStyle = 'rgba(70,255,140,.95)'; g.lineWidth = 5; g.beginPath(); g.arc(X(d.x), Z(d.z), 1 * S, 0, 7); g.stroke(); }
   // worn paint
   g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(0,0,0,${R(.5)})`; g.beginPath(); g.arc(R(1840), R(1520), R(1, 9), 0, 7); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.flipY = false; t.premultiplyAlpha = false;
