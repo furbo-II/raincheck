@@ -149,7 +149,7 @@ class Room {
   // over the edge: whoever hit them last gets the point
   fall(q) { let by = null, t = this.t - 5; for (const [id, at] of q.dmgBy) if (at > t && this.pl.has(id)) { t = at; by = this.pl.get(id); } this.kill(q, by, 6, 0); }
   kill(q, p, w, head) {
-    q.hp = 0; q.dead = 1; q.deaths++; q.resp = this.core ? 4 : 2.6; q.over = 0; const end = q.streak; q.streak = 0; let pts = 0; const tags = [], had = this.core && this.core.by === q.id; if (this.core) CORE.drop(this, q);
+    q.hp = 0; q.dead = 1; q.deaths++; q.resp = this.core ? (MAP.core.wait || [4, 4])[q.team] : 2.6; q.over = 0; const end = q.streak; q.streak = 0; let pts = 0; const tags = [], had = this.core && this.core.by === q.id; if (this.core) CORE.drop(this, q);
     if (p && p !== q) {
       p.kills++; p.streak++; pts = 5; if (q.inz) { pts += 3; tags.push('Zone clear'); } if (had) { pts += 5; tags.push('Core stopped'); } if (w === 6) tags.push('Over the edge'); if (p.over > 0) tags.push('Overdrive'); if (head) { pts++; tags.push('Headshot'); } if (this.t - p.lastK < 4) { p.multi++; pts += 2; tags.push(['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Unstoppable'][Math.min(5, p.multi)]); } else p.multi = 1; p.lastK = this.t; if (end >= 4) { pts += 3; tags.push('Streak ended'); } if (p.streak === 5) tags.push('Five in a row');
       p.score += pts; if (p.hp > 0) p.hp = Math.min(100, p.hp + 20);

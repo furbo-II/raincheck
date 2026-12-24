@@ -9,3 +9,7 @@ First run `ln -sfn .. dev/public` from the repository root. The tests and the ba
 - `node dev/test/online.js 2 10`: one host and two guests over WebRTC. Needs the `peer` package in `/tmp/ps/node_modules`.
 - `dev/tools/bake.sh 2`: rebuilds `assets/baked.js`. Needed after any change to `shared/map.js` or `shared/faces.js`.
 - `MAP=1` in front of any test or of `bake.sh` picks the second map. `falls.js` counts falls and leaps there, `views.js` takes pictures from fixed places.
+
+## Core run
+
+Two teams, one core. `shared/core.js` holds the rules and what bots aim for, `js/corerun.js` everything you see and hear of it; `Room` only calls its hooks (`o.mode === 'core'`). A map needs `core` (x, y, z) and two `gates`; gate 0 belongs to cyan. Optional in `core`: `tough`, the share of damage that reaches a carrier, and `wait`, seconds until each team comes back, to even out a map whose sides are not alike. `node dev/test/core.js 1 10` plays matches between bots and prints goals for each side; it takes about 100 goals to tell a real lean from chance. `MODE=core` works with play.js, phone.js and online.js.
