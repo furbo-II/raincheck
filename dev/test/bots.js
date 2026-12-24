@@ -1,5 +1,5 @@
 // Plays whole matches between bots and prints balance figures.
-for (const f of ['map', 'sim', 'nav', 'room']) require('../public/shared/' + f + '.js');
+require('./load.js');
 const diff = +(process.argv[2] ?? 1), only = process.argv[3]; const wk = [0, 0, 0, 0], caps = {}; let ms = Date.now(), T = 0, cnt = 0, ends = [], stuckT = 0, zst = [0, 0, 0];
 for (let m = 0; m < 4; m++) {
   const r = new Room(() => { }, { diff, ...(only !== undefined ? { only: +only } : {}) }); const k0 = r.kill.bind(r); r.kill = (q, p, w, h) => { if (p && p !== q) wk[w]++; k0(q, p, w, h); };
