@@ -52,13 +52,7 @@ void main(){ int m=int(vM.x+.5); vec3 n=normalize(vN); vec3 v=uCam-vW; if(uFlip<
 // ---------- lit solids (cars, robots, guns). ambient cube from the baked probes
 mk('solid', `attribute vec3 aCol; attribute float aGlow; varying vec3 vW,vN,vC; varying float vG; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normalize(mat3(modelMatrix)*normal); vN.y*=uFlip; vC=aCol; vG=aGlow; gl_Position=projectionMatrix*viewMatrix*w; }`,
 `varying vec3 vW,vN,vC; varying float vG; uniform samplerCube uEnv; uniform float uEnvOn; void main(){ vec3 n=normalize(vN),v=normalize(uCam-vW); vec3 c=vC; if(vG<.5){ float fr=pow(1.-max(0.,dot(n,v)),4.); if(uEnvOn>.5) c+=textureLod(uEnv,reflect(-v,n),1.8).rgb*(.05+.5*fr); c+=dyn(vW,n)*vC*2.; } else c=vC*vG; gl_FragColor=vec4(fogIt(c,vW),1.); }`);
-const robotU = () => ({ uP: { value: Array.from({ length: 12 }, () => new THREE.Matrix4()) }, uA: { value: Array.from({ length: 6 }, () => V3(.2, .2, .2)) }, uTint: { value: V3(1, 1, 1) }, uHurt: { value: 0 }, uGhost: { value: 0 }, uFogOn: { value: 1 }, uRot: { value: new THREE.Matrix3() } });
-const rvs = `attribute vec3 aCol; attribute float aGlow; attribute float aPart; uniform mat4 uP[12]; varying vec3 vW,vN,vC,vO; varying float vG; void main(){ mat4 P=uP[int(aPart+.5)]; vec4 w=modelMatrix*(P*vec4(position,1.)); vW=vec3(w.x,w.y*uFlip,w.z); vN=normalize(mat3(modelMatrix)*(mat3(P)*normal)); vN.y*=uFlip; vC=aCol; vG=aGlow; vO=position; gl_Position=projectionMatrix*viewMatrix*w; }`;
-const rfs = `varying vec3 vW,vN,vC,vO; varying float vG; uniform samplerCube uEnv; uniform float uEnvOn,uHurt,uGhost,uFogOn; uniform vec3 uA[6],uTint; uniform mat3 uRot; void main(){ vec3 n=normalize(vN),v=normalize(uFogOn>.5?uCam-vW:-vW); vec3 q=n*n; vec3 L=(n.x>0.?uA[0]:uA[1])*q.x+(n.y>0.?uA[2]:uA[3])*q.y+(n.z>0.?uA[4]:uA[5])*q.z; L=max(L,vec3(.10,.10,.13)); float fr=pow(1.-max(0.,dot(n,v)),3.);
- vec3 c; if(vG<.5){ vec3 al=vC; c=al*(L*.62+(uFogOn>.5?dyn(vW,n):vec3(0.))); if(uEnvOn>.5) c+=textureLod(uEnv,uRot*reflect(-v,n),2.6).rgb*(.05+.55*fr)*(.35+dot(L,vec3(.4))); c+=uTint*(fr*.30+.012); } else if(vG<1.5) c=uTint*1.0*(.25+dot(L,vec3(.33))); else c=mix(uTint,vec3(1.),.25)*(vG-1.)*vC;
- c+=vec3(1.6,.5,.4)*uHurt*(.3+fr); if(uGhost>.01){ float s=step(.5,fract(vW.y*14.-uTime*3.)); c=mix(c,uTint*(.5+fr*2.)*(.6+.4*s),uGhost); } if(uFogOn>.5) c=fogIt(c,vW); gl_FragColor=vec4(c,1.); }`;
-const ovs = `attribute float aPart; uniform mat4 uP[12]; varying vec3 vW; void main(){ mat4 P=uP[int(aPart+.5)]; vec4 w=modelMatrix*(P*vec4(position,1.)); vec3 n=normalize(mat3(modelMatrix)*(mat3(P)*normal)); float d=length(vec3(w.x,w.y*uFlip,w.z)-uCam); w.xyz+=n*clamp(.004+d*.0019,.008,.07); vW=vec3(w.x,w.y*uFlip,w.z); gl_Position=projectionMatrix*viewMatrix*w; }`, ofs = `varying vec3 vW; uniform vec3 uOC; void main(){ gl_FragColor=vec4(uOC,1.); }`;
-GFX.robotMat = () => new THREE.ShaderMaterial({ uniforms: Object.assign(robotU(), U), vertexShader: COMMON + rvs, fragmentShader: COMMON + rfs });
+GFX.COMMON = COMMON;
 
 // ---------- neon signs and light strips
 mk('sign', `attribute vec3 aCol; attribute vec2 aU; attribute vec4 aS; varying vec2 vU; varying vec3 vC,vW; varying vec4 vS; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vU=aU; vC=aCol; vS=aS; gl_Position=projectionMatrix*viewMatrix*w; }`,
@@ -105,48 +99,9 @@ class Build {
   ball(x, y, z, r, col, glow = 0, n = 10, sy = 1) { const P = (i, j) => { const a = i / n * 6.2832, b = j / (n / 2) * Math.PI; return [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)]; }, T = q => [x + q[0] * r, y + q[1] * r * sy, z + q[2] * r]; for (let j = 0; j < n / 2; j++) for (let i = 0; i < n; i++) { const a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1); if (j) this.tri(T(a), T(b), T(c), col, glow, [a, b, c]); if (j < n / 2 - 1) this.tri(T(a), T(c), T(d), col, glow, [a, c, d]); } return this; }
   geo() { const g = new THREE.BufferGeometry(), F = (k, a, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); F('position', this.p, 3); F('normal', this.n, 3); F('aCol', this.c, 3); F('aGlow', this.g, 1); F('aPart', this.a, 1); return g; }
 }
-GFX.Build = Build;
+GFX.Build = Build; const WH = [1, 1, 1];
 
-// ---------- weapons: barrel points to -z, grip at the origin
-const GM = [.055, .06, .075], GL = [.15, .16, .19], GD = [.018, .02, .027], WH = [1, 1, 1];
-GFX.guns = [
-  () => { const b = new Build(); b.box(0, .02, -.12, .075, .12, .46, GM, 0, .018); b.box(0, .095, -.10, .05, .04, .40, GL, 0, .012); b.box(0, .03, -.46, .055, .075, .26, GL, 0, .015); b.tube(0, .035, -.60, -.74, .02, .02, 10, GD); b.tube(0, .035, -.73, -.78, .032, .028, 10, GL); for (let i = 0; i < 5; i++) b.box(0, .03, -.37 - i * .045, .06, .05, .018, WH, 2.6); b.box(0, -.10, .03, .045, .15, .07, GD, 0, .012); b.box(0, -.12, -.17, .05, .20, .085, GL, 0, .012); b.box(.0, -.12, -.215, .02, .16, .006, WH, 2.2); b.box(0, .0, .20, .05, .10, .22, GD, 0, .015); b.box(0, -.02, .31, .055, .15, .03, GL, 0, .01); b.box(0, .13, -.14, .022, .03, .09, GD, 0, .006); for (const x of [.018, -.018]) b.box(x, .158, -.14, .005, .036, .05, GD); b.box(0, .176, -.14, .041, .005, .05, GD); b.box(0, .147, -.14, .010, .004, .012, WH, 2.4); b.box(.041, .04, -.05, .004, .02, .16, WH, 2.4); b.box(-.041, .04, -.05, .004, .02, .16, WH, 2.4); return b; },
-  () => { const b = new Build(); b.box(0, .02, -.08, .10, .13, .38, GM, 0, .025); for (const x of [-.032, .032]) { b.tube(x, .05, -.26, -.62, .030, .030, 12, GL); b.tube(x, .05, -.60, -.65, .037, .037, 12, GD); } b.box(0, -.01, -.42, .085, .06, .20, GD, 0, .02); for (let i = 0; i < 4; i++) b.box(0, -.01, -.35 - i * .045, .092, .064, .014, GL, 0, .01); b.box(0, -.10, .06, .05, .16, .08, GD, 0, .015); b.box(0, -.01, .22, .06, .11, .22, GD, 0, .02); b.box(0, .093, -.05, .055, .02, .30, GD, 0, .008); b.box(0, .105, -.05, .016, .008, .24, WH, 2.4); for (let i = 0; i < 4; i++) b.box(.056, .02, -.18 + i * .06, .014, .05, .035, WH, 2.3); return b; },
-  () => { const b = new Build(); b.box(0, .0, -.06, .07, .12, .44, GM, 0, .018); for (const y of [.055, -.02]) b.box(0, y, -.62, .035, .028, .86, GL, 0, .008); b.box(0, .018, -.62, .014, .04, .82, WH, 2.8); for (let i = 0; i < 5; i++) b.box(0, .018, -.34 - i * .15, .066, .125, .03, GD, 0, .01); b.box(0, -.12, .05, .045, .16, .07, GD, 0, .012); b.box(0, -.03, .27, .05, .12, .26, GD, 0, .015); b.box(0, -.035, .40, .06, .16, .03, GL, 0, .01); b.tube(0, .125, -.24, .06, .028, .028, 12, GD); b.tube(0, .125, -.30, -.24, .038, .030, 12, GL); b.tube(0, .125, -.303, -.301, .030, .030, 12, WH, 1.8); b.box(0, .085, -.09, .02, .04, .08, GL); return b; },
-  () => { const b = new Build(); b.box(0, .02, -.04, .12, .15, .34, GM, 0, .03); b.tube(0, .03, -.20, -.52, .068, .062, 14, GL); b.tube(0, .03, -.50, -.58, .082, .074, 14, GD); b.tube(0, .03, -.583, -.581, .056, .056, 14, WH, 2.6); b.ball(0, .11, -.05, .062, WH, 2.4, 12); b.box(0, .11, -.05, .15, .02, .03, GD); b.box(0, .11, -.05, .03, .02, .15, GD); for (let i = 0; i < 3; i++) b.tube(0, .03, -.26 - i * .08, -.29 - i * .08, .076, .076, 14, GD); b.box(0, -.11, .06, .05, .16, .08, GD, 0, .015); b.box(0, .0, .20, .08, .12, .18, GD, 0, .02); b.box(0, -.09, -.28, .045, .10, .07, GD, 0, .012); return b; }
-].map(f => f());
-
-// ---------- robot: twelve rigid parts posed in the shader
-const ROBOT = (() => {
-  const b = new Build(), A = [.42, .44, .48], D = [.07, .075, .09], M = [.18, .19, .23], C = WH, part = (i, f) => { b.part = i; f(); };
-  part(0, () => { b.box(0, .0, 0, .30, .17, .21, D, 0, .04); b.box(0, .02, -.105, .12, .11, .03, A, 0, .01); for (const s of [1, -1]) b.box(s * .17, -.02, 0, .06, .16, .17, A, 0, .02); });
-  part(1, () => { b.box(0, .10, 0, .25, .16, .18, D, 0, .04); b.box(0, .34, 0, .42, .34, .27, A, 0, .07, 1.06, .9); b.box(0, .38, -.135, .27, .20, .05, M, 0, .03, .8, 1); b.box(0, .39, -.166, .09, .055, .012, C, 3.2); for (const s of [1, -1]) { b.box(s * .145, .30, -.142, .035, .15, .012, C, 1); b.box(s * .11, .37, .17, .12, .30, .10, M, 0, .03); b.box(s * .11, .26, .225, .07, .07, .02, C, 2.6); } b.box(0, .55, 0, .17, .08, .16, D, 0, .03); });
-  part(2, () => { b.box(0, .12, .0, .21, .23, .25, A, 0, .06, .86, .86); b.box(0, .115, -.115, .175, .075, .06, C, 3.6, .02); b.box(0, .03, -.09, .13, .07, .09, D, 0, .02); for (const s of [1, -1]) b.box(s * .115, .11, .01, .03, .11, .11, M, 0, .02); b.box(.075, .29, .06, .012, .14, .012, D); b.box(.075, .365, .06, .02, .02, .02, C, 3); b.box(0, .245, .02, .05, .02, .18, C, 1); });
-  for (const s of [-1, 1]) { const o = s < 0 ? 0 : 2; part(3 + o, () => { b.ball(0, 0, 0, .085, D, 0, 8); b.box(s * .035, .02, 0, .16, .15, .20, A, 0, .05, .8, .8); b.box(s * .105, .02, 0, .014, .08, .12, C, 1); b.box(0, -.16, 0, .09, .20, .10, D, 0, .025); }); part(4 + o, () => { b.ball(0, 0, 0, .06, M, 0, 8); b.box(0, -.13, 0, .11, .22, .13, A, 0, .035, .8, .8); b.box(0, -.27, 0, .085, .08, .10, D, 0, .025); });
-    part(7 + o, () => { b.ball(0, 0, 0, .09, D, 0, 8); b.box(0, -.20, 0, .15, .30, .18, A, 0, .045, 1, 1); b.box(0, -.39, 0, .10, .10, .12, D, 0, .03); b.box(s * .08, -.2, 0, .012, .2, .05, C, 1); }); part(8 + o, () => { b.ball(0, 0, -.01, .075, M, 0, 8); b.box(0, -.19, .015, .13, .32, .17, A, 0, .045, 1, .9); b.box(0, -.12, -.075, .08, .14, .03, M, 0, .015); b.box(0, -.40, -.04, .13, .09, .28, D, 0, .035, .9, .8); b.box(0, -.30, .10, .05, .10, .02, C, 2.2); }); }
-  return b.geo();
-})();
-const gunGeo = GFX.guns.map(b => { b.a.fill(11); return b.geo(); });
-const mm = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V3(1, 1, 1));
-class Robot {
-  constructor(scene, col) { this.g = new THREE.Group(); this.m = GFX.robotMat(); this.m.uniforms.uTint.value.set(...COLORS[col % 8]); this.b = new THREE.Mesh(ROBOT, this.m); this.gun = new THREE.Mesh(gunGeo[0], this.m); this.b.frustumCulled = this.gun.frustumCulled = false; this.o = new THREE.ShaderMaterial({ uniforms: Object.assign({}, this.m.uniforms, { uOC: { value: V3(0, 0, 0) } }), vertexShader: COMMON + ovs, fragmentShader: COMMON + ofs, side: THREE.BackSide }); this.line = new THREE.Mesh(ROBOT, this.o); this.line.frustumCulled = false; this.line.visible = false; this.g.add(this.b, this.gun, this.line); scene.add(this.g); this.ph = 0; this.air = 0; this.lean = 0; this.leanS = 0; this.hurt = 0; this.w = 0; this.fire = 0; this.lyaw = null; }
-  dispose() { this.g.parent?.remove(this.g); this.m.dispose(); this.o.dispose(); }
-  // a thin glowing edge so players stand out from the dark city
-  edge(c) { this.line.visible = !!c; if (c) this.o.uniforms.uOC.value.set(...c); }
-  // vx,vz world velocity
-  pose(x, y, z, yaw, pitch, vx, vz, ground, w, dt, reload) {
-    const sp = Math.hypot(vx, vz), f = -Math.sin(yaw) * vx - Math.cos(yaw) * vz, s = Math.cos(yaw) * vx - Math.sin(yaw) * vz, run = Math.min(1, sp / 6); this.ph += dt * sp * 1.55 * (f < -.5 ? -1 : 1); this.air += ((ground ? 0 : 1) - this.air) * Math.min(1, dt * 12); this.lean += (f * .028 - this.lean) * Math.min(1, dt * 10); this.leanS += (s * .02 - this.leanS) * Math.min(1, dt * 10); this.hurt = Math.max(0, this.hurt - dt * 5); this.fire = Math.max(0, this.fire - dt * 9);
-    this.g.position.set(x, y, z); this.g.rotation.set(0, yaw, 0, 'YXZ'); const side = Math.atan2(-s, Math.abs(f) + .5) * run * .7 * (f < -.5 ? -1 : 1);
-    const P = this.m.uniforms.uP.value, ph = this.ph, k = run * (1 - this.air), bob = Math.abs(Math.sin(ph)) * .06 * k, hip = .90 - .03 * run - .04 * this.air + bob - .02;
-    const R = mm(0, hip, 0, -this.lean * .6, side, -this.leanS); P[0].copy(R); const T = P[1].copy(R).multiply(mm(0, .06, 0, -this.lean * .8 + pitch * .28, -side + Math.sin(ph) * .07 * k, 0)); P[2].copy(T).multiply(mm(0, .60, 0, pitch * .55, 0, 0));
-    const re = reload ? Math.sin(performance.now() * .008) * .25 : 0, ap = pitch * .72 + this.fire * .12;
-    P[5].copy(T).multiply(mm(.26, .47, 0, .62 + ap, -.12, .12)); P[6].copy(P[5]).multiply(mm(0, -.28, 0, 1.12, -.30, 0)); P[3].copy(T).multiply(mm(-.26, .47, 0, 1.02 + ap + re, -.62, -.10)); P[4].copy(P[3]).multiply(mm(0, -.28, 0, .66 - re, .2, 0));
-    P[11].copy(T).multiply(mm(.10, .38, -.02, ap, 0, 0)).multiply(mm(.03, -.06, -.36 + this.fire * .07, 0, .0, 0)); if (w === 3) P[11].multiply(mm(0, -.02, 0));
-    for (const [i, o, sd] of [[7, 0, -1], [9, Math.PI, 1]]) { const c = ph + o, th = Math.sin(c) * .78 * k + .10 + this.air * (sd > 0 ? .95 : .35), kn = -(Math.max(0, Math.cos(c)) * 1.25 * k + .16 + this.air * (sd > 0 ? 1.3 : .8)); P[i].copy(R).multiply(mm(sd * .105, -.05, 0, th, 0, sd * .03)); P[i + 1].copy(P[i]).multiply(mm(0, -.43, 0, kn, 0, 0)); }
-    if (this.w !== w) { this.w = w; this.gun.geometry = gunGeo[w]; } this.m.uniforms.uHurt.value = this.hurt; GFX.probe(x, y + 1, z, this.m.uniforms.uA.value);
-  }
-}
-GFX.Robot = Robot;
+// weapons, hands and robots live in models.js
 
 // ---------- baked probes: six-sided ambient light anywhere in the map
 let PR = null; const PX = 37, PZ = 29, PY = [1, 2.9, 5.4, 8];
@@ -225,7 +180,7 @@ GFX.init = async (canvas, progress = () => { }) => {
   progress(.1, 'Loading city light'); const img = await new Promise((ok, no) => new THREE.TextureLoader().load(BAKED.light, ok, undefined, no)); img.flipY = false; img.minFilter = img.magFilter = THREE.LinearFilter; img.generateMipmaps = false; U.uLight.value = img;
   const pb = Uint8Array.from(atob(BAKED.probes), c => c.charCodeAt(0)); PR = new Float32Array(pb.length); for (let i = 0; i < pb.length; i++) PR[i] = (pb[i] / 255) ** 2 * 6;
   progress(.4, 'Painting surfaces'); await new Promise(q => setTimeout(q, 20)); try { await Promise.race([document.fonts.load('800 40px "Big Shoulders Display"'), new Promise(q => setTimeout(q, 2500))]); } catch { }
-  [U.uTexA.value, U.uTexB.value] = TEX.make(); [U.uRoad.value, U.uRoof.value] = TEX.ground(); U.uSign.value = TEX.signs(); progress(.8, 'Building the district'); await new Promise(q => setTimeout(q, 20));
+  [U.uTexA.value, U.uTexB.value] = TEX.make(); [U.uRoad.value, U.uRoof.value] = TEX.ground(); U.uSign.value = TEX.signs(); U.uSheet.value = GFX.sheet(); GFX.viewGuns(); GFX.robotGeo(); progress(.8, 'Building the district'); await new Promise(q => setTimeout(q, 20));
   const sc = GFX.scene = new THREE.Scene(), W = GFX.world = new THREE.Group(); sc.add(W); GFX.cam = new THREE.PerspectiveCamera(80, 1, .05, 260);
   const mesh = (g, m, o = 0) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = o; W.add(q); return q; };
   mesh(new THREE.IcosahedronGeometry(1, 3), GFX.mat.sky, 5); mesh(cityGeo(), GFX.mat.city); mesh(signGeo(), GFX.mat.sign, 1); mesh(glowGeo(), GFX.mat.glow, 1); mesh(carGeo(), GFX.mat.solid, 1); GFX.shafts = mesh(shaftGeo(), GFX.mat.shaft, 8); GFX.holo = mesh(holoGeo(), GFX.mat.holo, 8);
