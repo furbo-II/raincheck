@@ -34,9 +34,17 @@ const mk = (name, vs, fs, o = {}, extra = {}) => GFX.mat[name] = new THREE.Shade
 GFX.mk = mk; GFX.COMMON = COMMON; GFX.broken = new Float32Array(224); GFX.setBroken = (i, v) => { if (GFX.broken[i] !== v) { GFX.broken[i] = v; U.uBr.value[i >> 2].setComponent(i & 3, v); } }; GFX.lit = l => l.brk >= 0 ? 1 - GFX.broken[l.brk] : 1;
 
 // ---------- city surfaces
-mk('city', `attribute vec3 aT; attribute vec3 aM; attribute vec2 aU,aL; varying vec3 vW,vN,vT; varying vec2 vU,vL; flat varying vec3 vM; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normal; vT=aT; vU=aU; vL=aL; vM=aM; gl_Position=projectionMatrix*viewMatrix*w; if(uFlip<0.&&aM.x>3.5&&aM.x<4.5) gl_Position=vec4(2.,2.,2.,1.); }`, // the ground is left out of its own reflection here; a discard would cost phones their hidden-surface removal
+const CITYV = `attribute vec3 aT; attribute vec3 aM; attribute vec2 aU,aL; varying vec3 vW,vN,vT; varying vec2 vU,vL; flat varying vec3 vM; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normal; vT=aT; vU=aU; vL=aL; vM=aM; gl_Position=projectionMatrix*viewMatrix*w; if(uFlip<0.&&aM.x>3.5&&aM.x<4.5) gl_Position=vec4(2.,2.,2.,1.); }`; // the ground is left out of its own reflection here; a discard would cost phones their hidden-surface removal
+mk('depth', 'invariant gl_Position;' + CITYV, 'void main(){ gl_FragColor=vec4(0.); }', { colorWrite: false });
+mk('city', 'invariant gl_Position;' + CITYV,
 `precision highp sampler2DArray; varying vec3 vW,vN,vT; varying vec2 vU,vL; flat varying vec3 vM; uniform sampler2D uLight,uRoad,uRoof,uRefl,uSheet; uniform sampler2DArray uTexA,uTexB; uniform samplerCube uEnv; uniform float uScale[11],uReflOn,uEnvOn; uniform vec2 uRes; uniform vec4 uZone,uOff[10]; uniform int uOffN; uniform vec3 uZoneC; uniform vec2 uZoneY;
 void main(){ int m=int(vM.x+.5); vec3 n=normalize(vN); vec3 v=uCam-vW; if(uFlip<0.) v.y=-uCam.y-vW.y; float dist=length(v); v/=dist; vec2 uv=vU/uScale[m]; bool gnd=m==4&&n.y>.5;
+#ifdef MIRROR
+ { // what the wet road shows: colour, baked light, lamps and lit windows, nothing finer
+  vec4 A=texture(uTexA,vec3(uv,float(m))); vec3 L=vec3(.05,.04,.08); if(vM.z<.5){ L=texture2D(uLight,vL).rgb; L=L*L*6.; } vec3 e=vec3(0.);
+  if(A.a>.03){ vec2 wc=m==2?vec2(6.,4.):m==3?vec2(4.,5.):vec2(3.,3.); vec2 id=floor(uv*wc); float h=h21(id+vM.y*17.3); float on=step(h21(vec2(id.y,vM.y*3.1))<.18?.25:.74,h); vec3 wcM=h21(id*1.7+vM.y)<.60?vec3(1.,.60,.28):(h21(id*2.3)<.5?vec3(.40,.72,1.):vec3(1.,.32,.62)); e=wcM*on*.7*A.a*(.35+.75*h21(id+3.))*1.4; }
+  gl_FragColor=vec4(fogIt(A.rgb*2.*vT*.9*(L*.62+dyn(vW,n))+e,vW),1.); return; }
+#else
  vec4 A=texture(uTexA,vec3(uv,float(m))),B=texture(uTexB,vec3(uv,float(m))); vec3 alb=A.rgb*2.*vT; float rough=B.z; vec4 gr=texture2D(uSheet,vU*vec2(.43,.37)+.3); alb*=1.10-gr.g*.70-gr.r*.10; rough=clamp(rough+(gr.g-.3)*.4-gr.r*.12,.04,1.); vec3 T=abs(n.y)>.5?vec3(1,0,0):normalize(cross(vec3(0,1,0),n)); vec3 Bt=abs(n.y)>.5?vec3(0,0,-1):vec3(0,1,0); vec2 nm=(B.xy-.5)*2.; vec3 nn=normalize(n+(T*nm.x+Bt*nm.y)*.55);
  vec3 L=vec3(0.); if(vM.z<.5){ L=texture2D(uLight,vL).rgb; L=L*L*6.; if(vW.y<5.2) for(int k=0;k<10;k++){ if(k>=uOffN) break; vec3 q=vW-uOff[k].xyz; L*=1.-.8*uOff[k].w*smoothstep(8.,1.,length(q.xz)); } } else L=vec3(.05,.04,.08);
  vec3 c; vec3 emi=vec3(0.);
@@ -62,7 +70,9 @@ void main(){ int m=int(vM.x+.5); vec3 n=normalize(vN); vec3 v=uCam-vW; if(uFlip<
  vec3 hv; if(uFlip>0.) for(int i=0;i<${NDL};i++){ if(i>=uNL) break; vec3 d=uDL[i].xyz-vW; float q=dot(d,d); if(q<uDL[i].w*uDL[i].w){ hv=normalize(normalize(d)+v); c+=uDC[i]*pow(max(0.,dot(nn,hv)),60.)*(gnd?.9:.35)*(1.-rough)/(1.+q*.2); } }
  // capture zone outline, projected on whatever stands in it
  if(uZone.z>0.&&n.y>.5&&vW.y>uZoneY.x&&vW.y<uZoneY.y){ vec2 q=abs(vW.xz-uZone.xy)-uZone.zw; float d=max(q.x,q.y); float e=smoothstep(.16,.03,abs(d+.1))+step(d,0.)*(.03+.08*smoothstep(.90,1.,sin((vW.x+vW.z)*2.2-uTime*2.5))); c+=uZoneC*e; }
- gl_FragColor=vec4(fogIt(c,vW),1.); }`, { glslVersion: null });
+ gl_FragColor=vec4(fogIt(c,vW),1.);
+#endif
+ }`, { glslVersion: null }); { const M = GFX.mat.mirror = GFX.mat.city.clone(); M.uniforms = GFX.mat.city.uniforms; M.defines = { MIRROR: 1 }; }
 
 // ---------- lit solids (cars, robots, guns). ambient cube from the baked probes
 mk('solid', `attribute vec3 aCol; attribute float aGlow,aPart; varying vec3 vW,vN,vC; varying float vG; void main(){ float br=brk(aPart); vec3 p=position; if(br>0.){ vec3 j=vec3(h21(floor(p.xz*2.3)),h21(floor(p.zy*2.3)+3.),h21(floor(p.xy*2.3)+7.))-.5; p+=j*vec3(.26,.16,.26)*br; p.y-=.07*br; } vec4 w=modelMatrix*vec4(p,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normalize(mat3(modelMatrix)*normal); vN.y*=uFlip; vC=mix(aCol,vec3(.012,.010,.009)+aCol*.05,br); vG=aGlow; if(br>.4){ vG=0.; if(aGlow>.5) vC=vec3(.01); } gl_Position=projectionMatrix*viewMatrix*w; }`,
@@ -221,7 +231,7 @@ let built = -1; GFX.setMap = async (id, progress = () => { }) => {
   progress(.5, 'Building ' + MAP.name); await pause(); for (const k of ['uLight', 'uRoad', 'uRoof']) U[k].value?.dispose(); U.uLight.value = img; [U.uRoad.value, U.uRoof.value] = TEX.ground();
   U.uSky.value.forEach((v, i) => v.set(...(MAP.sky || FIRST_SKY)[i])); const sun = MAP.sun; U.uSun.value.set(...(sun ? sun.dir : [0, 1, 0]), sun ? 1 : 0); U.uSunC.value.set(...(sun ? sun.col : [0, 0, 0])); U.uMist.value = MAP.pit ? 1 : 0; GFX.post.fin.uniforms.ex.value = MAP.ex || 1;
   if (GFX.city) { GFX.world.remove(GFX.city); for (const m of GFX.city.children) m.geometry.dispose(); } const C = GFX.city = new THREE.Group(); GFX.world.add(C); const add = (g, m, o = 0) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = o; C.add(q); return q; };
-  add(cityGeo(f => !f.low), GFX.mat.city); GFX.low = add(cityGeo(f => f.low), GFX.mat.city); add(signGeo(), GFX.mat.sign, 1); add(glowGeo(), GFX.mat.glow, 1); GFX.dry = []; for (const q of [...GFX.cars(), ...GFX.scenery()]) { C.add(q); GFX.dry.push(q); } GFX.props(C); GFX.shafts = add(shaftGeo(), GFX.mat.shaft, 8); GFX.holo.visible = !!MAP.holo;
+  { const g = cityGeo(f => !f.low); GFX.pre = add(g, GFX.mat.depth, -1); GFX.high = add(g, GFX.mat.city, 1); } /* laptops lay down depth first, so hidden walls are never shaded */ GFX.low = add(cityGeo(f => f.low), GFX.mat.city, 1); add(signGeo(), GFX.mat.sign, 1); add(glowGeo(), GFX.mat.glow, 1); GFX.dry = []; for (const q of [...GFX.cars(), ...GFX.scenery()]) { C.add(q); GFX.dry.push(q); } GFX.props(C); GFX.shafts = add(shaftGeo(), GFX.mat.shaft, 8); GFX.holo.visible = !!MAP.holo;
   GFX.decal.clear(); // one reflection cube for everything that is not the road
   const cc = new THREE.CubeCamera(.1, 260, GFX.envT); cc.position.set(...MAP.env); U.uCam.value.copy(cc.position); U.uEnv.value = null; U.uEnvOn.value = U.uReflOn.value = 0; GFX.rain.visible = false; GFX.scene.add(cc); cc.update(GFX.r, GFX.scene); GFX.scene.remove(cc); U.uEnv.value = GFX.envT.texture; U.uEnvOn.value = 1; built = MAP.id; progress(1, 'Ready');
 };
@@ -232,8 +242,9 @@ let nl = 0; GFX.lightsBegin = () => { nl = U.uNL.value = 0; for (let i = 0; i < 
 GFX.frame = () => {
   const r = GFX.r, c = GFX.cam; c.updateProjectionMatrix(); c.updateMatrixWorld(); U.uCam.value.copy(c.position); GFX.holo.rotation.y = U.uTime.value * .4;
   if (GFX.q.refl && c.position.y < 14) { // draw the city upside down, then let the wet road show it
-    U.uFlip.value = -1; U.uReflOn.value = 0; U.uRefl.value = null; GFX.world.scale.y = -1; GFX.world.updateMatrixWorld(true); GFX.rain.visible = GFX.low.visible = false; for (const q of GFX.dry) q.visible = !q.userData.dry && q.geometry.boundingSphere.center.distanceTo(c.position) - q.geometry.boundingSphere.radius < 13; r.setRenderTarget(GFX.refl); r.clear(); r.render(GFX.scene, c); GFX.world.scale.y = 1; GFX.world.updateMatrixWorld(true); U.uFlip.value = 1; U.uRefl.value = GFX.refl.texture; U.uReflOn.value = 1;
+    U.uFlip.value = -1; U.uReflOn.value = 0; U.uRefl.value = null; GFX.world.scale.y = -1; GFX.world.updateMatrixWorld(true); GFX.rain.visible = GFX.low.visible = false; for (const q of GFX.dry) q.visible = !q.userData.dry && q.geometry.boundingSphere.center.distanceTo(c.position) - q.geometry.boundingSphere.radius < 13; GFX.high.material = GFX.mat.mirror; GFX.pre.visible = false; r.setRenderTarget(GFX.refl); r.clear(); r.render(GFX.scene, c); GFX.high.material = GFX.mat.city; GFX.world.scale.y = 1; GFX.world.updateMatrixWorld(true); U.uFlip.value = 1; U.uRefl.value = GFX.refl.texture; U.uReflOn.value = 1;
   } else U.uReflOn.value = 0;
-  GFX.low.visible = true; for (const q of GFX.dry) q.visible = !(GFX.q.bare && q.userData.dry); GFX.rain.visible = GFX.q.rain > 0 && MAP.rain !== false; r.setRenderTarget(GFX.post.a); r.clear(); r.render(GFX.scene, c); if (GFX.vscene.visible) { r.clearDepth(); GFX.vcam.updateProjectionMatrix(); r.render(GFX.vscene, GFX.vcam); } GFX.post.finish();
+  GFX.low.visible = true; GFX.pre.visible = !GAME.touch; // phones sort this out themselves
+  for (const q of GFX.dry) q.visible = !(GFX.q.bare && q.userData.dry); GFX.rain.visible = GFX.q.rain > 0 && MAP.rain !== false; r.setRenderTarget(GFX.post.a); r.clear(); r.render(GFX.scene, c); if (GFX.vscene.visible) { r.clearDepth(); GFX.vcam.updateProjectionMatrix(); r.render(GFX.vscene, GFX.vcam); } GFX.post.finish();
 };
 }
