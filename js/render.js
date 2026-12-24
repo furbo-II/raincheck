@@ -234,6 +234,6 @@ GFX.frame = () => {
   if (GFX.q.refl && c.position.y < 14) { // draw the city upside down, then let the wet road show it
     U.uFlip.value = -1; U.uReflOn.value = 0; U.uRefl.value = null; GFX.world.scale.y = -1; GFX.world.updateMatrixWorld(true); GFX.rain.visible = GFX.low.visible = false; for (const q of GFX.dry) q.visible = !q.userData.dry && q.geometry.boundingSphere.center.distanceTo(c.position) - q.geometry.boundingSphere.radius < 13; r.setRenderTarget(GFX.refl); r.clear(); r.render(GFX.scene, c); GFX.world.scale.y = 1; GFX.world.updateMatrixWorld(true); U.uFlip.value = 1; U.uRefl.value = GFX.refl.texture; U.uReflOn.value = 1;
   } else U.uReflOn.value = 0;
-  GFX.low.visible = true; for (const q of GFX.dry) q.visible = !GFX.q.bare; GFX.rain.visible = GFX.q.rain > 0 && MAP.rain !== false; r.setRenderTarget(GFX.post.a); r.clear(); r.render(GFX.scene, c); if (GFX.vscene.visible) { r.clearDepth(); GFX.vcam.updateProjectionMatrix(); r.render(GFX.vscene, GFX.vcam); } GFX.post.finish();
+  GFX.low.visible = true; for (const q of GFX.dry) q.visible = !(GFX.q.bare && q.userData.dry); GFX.rain.visible = GFX.q.rain > 0 && MAP.rain !== false; r.setRenderTarget(GFX.post.a); r.clear(); r.render(GFX.scene, c); if (GFX.vscene.visible) { r.clearDepth(); GFX.vcam.updateProjectionMatrix(); r.render(GFX.vscene, GFX.vcam); } GFX.post.finish();
 };
 }
