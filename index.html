@@ -33,11 +33,12 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
 <main id="menu">
   <section id="home">
     <h1>Raincheck</h1>
-    <p class="lead">Two maps, four weapons, and a capture zone that never stays put.</p>
+    <p class="lead">Two maps, two ways to play, four weapons. Alone against bots or with friends.</p>
     <div id="load"><i><u></u></i><span>Loading</span></div>
     <div id="acts" hidden>
       <label class="field"><span>Name</span><input id="nick" maxlength="14" autocomplete="off" spellcheck="false"></label>
       <div id="maps" role="radiogroup" aria-label="Map" hidden></div>
+      <div id="modes" role="radiogroup" aria-label="Mode"></div>
       <button class="go" id="solo">Play against bots</button>
       <div id="net" hidden>
         <button id="host">Host an online match</button>
@@ -81,6 +82,7 @@ for (const f of [
   'js/audio',
   'js/net',
   'js/game',
+  'js/corerun',
   'js/touch',
   'js/pad',
   'js/tips',

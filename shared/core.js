@@ -4,7 +4,7 @@
 // The room calls these hooks; everything else about a match stays in room.js.
 (root => {
 const { MAP, SIM, NAV } = root, DT = SIM.DT;
-const GOALS = 3, HOT = 22, BURN = 7, LOOSE = 10, WAIT = 4, EXTRA = 90, REACH = 1.7; // goals to win; seconds until the core burns, damage a second then, seconds until a dropped core returns, seconds until a new core; extra time
+const GOALS = 3, HOT = 22, BURN = 7, LOOSE = 10, WAIT = 4, EXTRA = 90, REACH = 1.7, TOUGH = .6; // goals to win; seconds until the core burns, damage a second then, seconds until a dropped core returns, seconds until a new core; extra time; share of the damage that reaches a carrier
 // st: 0 in the middle, 1 lying somewhere, 2 carried, 3 a new one is on its way
 const reset = r => { r.core = { st: 3, x: MAP.core.x, y: MAP.core.y, z: MAP.core.z, by: 0, t: WAIT, g: [0, 0], last: 0, extra: 0 }; };
 const say = (r, e, o = {}) => r.all({ k: 'core', e, g: r.core.g, ...o });
@@ -37,7 +37,7 @@ const goal = (r, p) => {
     return rank < 2 ? near(c.x, c.y, c.z, 1.5) : near(own.x + (c.x - own.x) * .3, own.y, own.z + (c.z - own.z) * .3, 5); } // two hunt, the rest cut off the way
   return rank === n && n > 1 ? near(own.x + (c.x - own.x) * .35, own.y, own.z + (c.z - own.z) * .35, 8) : NAV.nearest(c.x, c.y, c.z);
 };
-// spawn on your own half, not in front of an enemy
-const spawnAt = (r, p, s, clear) => Math.min(clear, 22) + (Math.sign(s.x) === Math.sign(MAP.gates[p.team].x) ? 30 + Math.min(18, Math.abs(s.x)) * .4 : 0);
-root.CORE = { GOALS, HOT, LOOSE, REACH, reset, step, drop, over, goal, spawnAt };
+// spawn on your own half, neither in front of an enemy nor right next to the core
+const spawnAt = (r, p, s, clear) => Math.min(clear, 22) + (Math.sign(s.x) === Math.sign(MAP.gates[p.team].x) ? 30 + Math.min(18, Math.abs(s.x)) * .4 : 0) - Math.max(0, 24 - Math.hypot(s.x - MAP.core.x, s.z - MAP.core.z)) * 2;
+root.CORE = { TOUGH, GOALS, HOT, LOOSE, REACH, reset, step, drop, over, goal, spawnAt };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
