@@ -151,6 +151,8 @@ for (const [x, z, y, s] of [[-5.4, 1.4], [5.2, -2.6], [4.1, -3.2, 0, .8], [-23, 
 ad(-9.8, -1.6, 1, 8, CYAN); ad(2.2, 8, 0, 7, PINK); ad(24.8, -9.4, 0, 12, GRN); ad(-6.6, -21.6, 0, 2, VIO); ad(30.8, 4.6, 1, 15, ORG); ad(-30.4, 2.2, 1, 6, PINK);
 breakables.push({ k: 'glass', x0: -19.5, x1: -15.5, y0: 1.1, y1: 2.7, z0: -8.04, z1: -7.96 }, { k: 'glass', x0: -20, x1: -15, y0: 1.2, y1: 2.6, z0: 19.96, z1: 20.04 });
 for (const [x, z, r] of [[9.2, -5.4, 1], [-19.6, 6.4, 0], [24.4, 5.6, 0], [10.4, 18, 1], [-31, -17, 0], [31, -18.6, 0]]) breakables.push({ k: 'glass', free: 1, x0: x - (r ? .05 : 1.2), x1: x + (r ? .05 : 1.2), y0: 0, y1: 2.2, z0: z - (r ? 1.2 : .05), z1: z + (r ? 1.2 : .05) });
+// walls of concrete slabs across long lines of sight; they crumble slab by slab
+for (const [x, z, r, n, col] of [[3, -7, 1, 3, CYAN], [11, 4.5, 1, 4, ORG], [-12.5, -26.5, 1, 3, PINK], [10, 25, 1, 3, GRN], [-16.5, 25, 1, 3, PINK], [8, -26, 1, 3, CYAN], [-22.5, 5, 1, 3, GRN], [27.5, -6.5, 0, 3, ORG], [-10, -15, 0, 3, VIO], [6.5, -16, 0, 4, CYAN], [-10, 5, 1, 3, PINK]]) breakables.push({ k: 'wall', x, z, r, n, col });
 
 // small round lights: monument hologram, jump pads
 const orbs = [{ x: 0, y: 4.2, z: 0, col: CYAN, pow: 26 }, ...pads.map(p => ({ x: p.x, y: .5, z: p.z, col: GRN, pow: 2.6 }))];
