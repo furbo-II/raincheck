@@ -5,7 +5,7 @@ const { MAP, SIM } = root, W = MAP.W + 1, D = MAP.D + 1, NX = W * 2, NZ = D * 2;
 const nodes = [], cols = Array.from({ length: NX * NZ }, () => []);
 const px = i => i - W + .5, pz = k => k - D + .5;
 for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
-  const x = px(i), z = pz(k), hs = new Set([0]); for (const b of MAP.solid) if (x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3 && b.y1 < 6 && b.y1 > 0) hs.add(+b.y1.toFixed(3));
+  const x = px(i), z = pz(k), hs = new Set([0]); for (const b of MAP.solid) if (!b.dyn && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3 && b.y1 < 6 && b.y1 > 0) hs.add(+b.y1.toFixed(3));
   const r = SIM.onRamp(x, z); if (r) hs.add(+SIM.rampH(r, x, z).toFixed(3));
   for (const y of [...hs].sort((a, b) => a - b)) {
     if (SIM.hitBox(x, y + .02, z, .3)) continue; if (r && y < SIM.rampH(r, x, z) - .05) continue;

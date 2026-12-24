@@ -1,4 +1,4 @@
-require('../public/shared/map.js'); require('../public/shared/sim.js'); const t = Date.now(); require('../public/shared/nav.js');
+require('../public/shared/map.js'); require('../public/shared/breaks.js'); require('../public/shared/sim.js'); const t = Date.now(); require('../public/shared/nav.js');
 console.log('nodes', NAV.nodes.length, 'reach', NAV.reach.length, 'ms', Date.now() - t);
 for (const s of MAP.spawns) { const b = SIM.hitBox(s.x, s.y + .01, s.z), n = NAV.nearest(s.x, s.y, s.z); if (b || !NAV.reach.includes(n)) console.log('BAD spawn', s, b && [b.x0, b.y0, b.z0, b.x1, b.y1, b.z1]); }
 for (const s of MAP.pickups) { const b = SIM.hitBox(s.x, s.y + .01, s.z), n = NAV.nearest(s.x, s.y, s.z); if (b || !NAV.reach.includes(n) || Math.abs(n.y - s.y) > .3) console.log('BAD pickup', s, n && n.y, !!b); }

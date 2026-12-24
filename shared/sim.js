@@ -21,7 +21,7 @@ const EMPTY = [];
 const near = (x, z) => { const i = Math.floor((x - OX) / CELL), k = Math.floor((z - OZ) / CELL); return i < 0 || k < 0 || i >= GX || k >= GZ ? EMPTY : grid[k * GX + i]; };
 const E = 1e-4;
 const hitBox = (x, y, z, hw = HW, ht = HT) => { // box overlapping a standing player at feet y
-  for (const b of near(x, z)) if (x + hw > b.x0 + E && x - hw < b.x1 - E && z + hw > b.z0 + E && z - hw < b.z1 - E && y + ht > b.y0 + E && y < b.y1 - E) return b;
+  for (const b of near(x, z)) if (!b.off && x + hw > b.x0 + E && x - hw < b.x1 - E && z + hw > b.z0 + E && z - hw < b.z1 - E && y + ht > b.y0 + E && y < b.y1 - E) return b;
   return null;
 };
 const rampH = (r, x, z) => { const u = r.dir[0] === 'x' ? (x - r.x0) / (r.x1 - r.x0) : (z - r.z0) / (r.z1 - r.z0); const t = Math.max(0, Math.min(1, r.dir[1] === '+' ? u : 1 - u)); return r.y0 + (r.y1 - r.y0) * t; };
@@ -97,10 +97,10 @@ const falloff = (w, d) => { if (!w.fall) return 1; const [a, b, m] = w.fall; ret
 
 // ---- rays
 const RH = { t: 0, nx: 0, ny: 0, nz: 0, b: null };
-function ray(ox, oy, oz, dx, dy, dz, max) { // nearest solid hit, or null
+function ray(ox, oy, oz, dx, dy, dz, max, thru = 0) { // nearest solid hit, or null. thru: glass does not count
   let T = max, hit = null, nx = 0, ny = 0, nz = 0; const ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9);
   for (const b of MAP.solid) {
-    let a = (b.x0 - ox) * ix, c = (b.x1 - ox) * ix, lo = Math.min(a, c), hi = Math.max(a, c), ax = 0;
+    if (b.off || thru && b.clear) continue; let a = (b.x0 - ox) * ix, c = (b.x1 - ox) * ix, lo = Math.min(a, c), hi = Math.max(a, c), ax = 0;
     a = (b.y0 - oy) * iy; c = (b.y1 - oy) * iy; let m = Math.min(a, c); if (m > lo) { lo = m; ax = 1; } hi = Math.min(hi, Math.max(a, c)); if (hi < lo) continue;
     a = (b.z0 - oz) * iz; c = (b.z1 - oz) * iz; m = Math.min(a, c); if (m > lo) { lo = m; ax = 2; } hi = Math.min(hi, Math.max(a, c));
     if (hi < lo || lo < 0 || lo >= T) continue; T = lo; hit = b; nx = ax === 0 ? -Math.sign(dx) : 0; ny = ax === 1 ? -Math.sign(dy) : 0; nz = ax === 2 ? -Math.sign(dz) : 0;
@@ -116,7 +116,7 @@ function ray(ox, oy, oz, dx, dy, dz, max) { // nearest solid hit, or null
   }
   if (!hit) return null; RH.t = T; RH.nx = nx; RH.ny = ny; RH.nz = nz; RH.b = hit; return RH;
 }
-const los = (ax, ay, az, bx, by, bz) => { const x = bx - ax, y = by - ay, z = bz - az, l = Math.hypot(x, y, z) || 1; return !ray(ax, ay, az, x / l, y / l, z / l, l - .05); };
+const los = (ax, ay, az, bx, by, bz) => { const x = bx - ax, y = by - ay, z = bz - az, l = Math.hypot(x, y, z) || 1; return !ray(ax, ay, az, x / l, y / l, z / l, l - .05, 1); };
 // ray against a player standing at x,y,z: returns { t, head } or null
 function rayPlayer(ox, oy, oz, dx, dy, dz, max, x, y, z) {
   let best = null; const hx = ox - x, hy = oy - (y + 1.6), hz = oz - z, b = hx * dx + hy * dy + hz * dz, c = hx * hx + hy * hy + hz * hz - .0676, q = b * b - c;

@@ -3,7 +3,7 @@
 // The light baker (tools/) and the renderer both use this, so their layouts always match.
 (root => {
 const { MAP, SIM } = root, faces = [];
-const inside = (x, y, z) => { if (x < -46 || x > 46 || z < -38 || z > 38) return false; for (const b of MAP.solid) if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && z > b.z0 && z < b.z1) return true; const r = SIM.onRamp(x, z); return !!(r && y > r.y0 && y < SIM.rampH(r, x, z)); };
+const inside = (x, y, z) => { if (x < -46 || x > 46 || z < -38 || z > 38) return false; for (const b of MAP.solid) if (!b.dyn && x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && z > b.z0 && z < b.z1) return true; const r = SIM.onRamp(x, z); return !!(r && y > r.y0 && y < SIM.rampH(r, x, z)); };
 // o origin, u and v edge vectors, n normal
 const add = (o, u, v, n, b, far) => {
   const U = Math.hypot(...u), V = Math.hypot(...v); if (U < .02 || V < .02) return;

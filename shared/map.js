@@ -144,7 +144,15 @@ pickups.push({ t: 'over', x: 0, y: UP, z: -12.6 }, { t: 'shield', x: -20.4, y: U
 // ---- spawns: x, y, z, yaw (0 looks north, positive turns left)
 for (const [x, y, z, a] of [[-33, 0, -26, -2.4], [33, 0, -25, 2.4], [33.4, 0, 20, .8], [-33, 0, 26, -.8], [0, 0, 25.6, 0], [0, 0, -26, 3.14], [-33, 0, 1.6, -1.57], [33.4, 0, 1, 1.57], [-25.4, .06, -10.4, -2.4], [-22, .06, 18.4, -.8], [26, 0, 9.8, .8], [-16.4, UP, -10, -2.6], [27.8, UP, 19.9, .8], [-15, UP, 18.6, -.6], [-8, 0, 9.6, -.6], [9, 0, -9.6, 2.4], [22, 0, 23.4, .5], [-22, 0, -24.6, 3.14]]) spawns.push({ x, y, z, a });
 
+// ---- things that break (shared/breaks.js). glass: free 1 is a pane standing in its own frame
+const breakables = [], brl = (x, z, y = 0) => breakables.push({ k: 'barrel', x, y, z }), crt = (x, z, y = 0, s = 1) => breakables.push({ k: 'crate', x, y, z, s }), ad = (x, z, r, cell, col, y = 0) => breakables.push({ k: 'board', x, y, z, r, cell, col });
+for (const [x, z, y] of [[-3.7, -4.6], [4.2, 3.6], [-26.9, -9, .06], [-12.9, -18.2], [13.1, 19.8, UP], [27.7, 16.4, UP], [20, 9.2, UP], [22.7, 16.2], [-26, 10.1, .06], [-13, 18.9, .06], [-10.8, 11.8], [4, 20.6], [-4.7, 11.4], [16.2, -9.8], [25.9, -4], [28.4, -.6], [-10, -11.9, UP], [6, -13.4, UP], [-33.6, -12], [33.6, 10.6], [-20.6, 24.4], [14.6, -25.6]]) brl(x, z, y);
+for (const [x, z, y, s] of [[-5.4, 1.4], [5.2, -2.6], [4.1, -3.2, 0, .8], [-23, -9.2, .06], [-11.4, -9.6], [21, -8.8], [22.2, -8.4, 0, .8], [18.4, -1.4], [-2, 21.2], [-8, 13.4], [14.3, 10, UP], [26, 13, UP], [-16.4, 11.6, UP], [-26.4, -9.6, UP], [-32.6, 12.6], [32.6, -9.4], [-6.4, -16.8], [8.2, -20.6], [-26.6, 23.4], [25, 24.4], [33.4, 5.6]]) crt(x, z, y, s);
+ad(-9.8, -1.6, 1, 8, CYAN); ad(2.2, 8, 0, 7, PINK); ad(24.8, -9.4, 0, 12, GRN); ad(-6.6, -21.6, 0, 2, VIO); ad(30.8, 4.6, 1, 15, ORG); ad(-30.4, 2.2, 1, 6, PINK);
+breakables.push({ k: 'glass', x0: -19.5, x1: -15.5, y0: 1.1, y1: 2.7, z0: -8.04, z1: -7.96 }, { k: 'glass', x0: -20, x1: -15, y0: 1.2, y1: 2.6, z0: 19.96, z1: 20.04 });
+for (const [x, z, r] of [[9.2, -5.4, 1], [-19.6, 6.4, 0], [24.4, 5.6, 0], [10.4, 18, 1], [-31, -17, 0], [31, -18.6, 0]]) breakables.push({ k: 'glass', free: 1, x0: x - (r ? .05 : 1.2), x1: x + (r ? .05 : 1.2), y0: 0, y1: 2.2, z0: z - (r ? 1.2 : .05), z1: z + (r ? 1.2 : .05) });
+
 // small round lights: monument hologram, jump pads
 const orbs = [{ x: 0, y: 4.2, z: 0, col: CYAN, pow: 26 }, ...pads.map(p => ({ x: p.x, y: .5, z: p.z, col: GRN, pow: 2.6 }))];
-root.MAP = { orbs, W, D, UP, MAT, boxes, ramps, pads, pickups, spawns, signs, lamps, props, solid: boxes.filter(b => !b.nocol) };
+root.MAP = { breakables, orbs, W, D, UP, MAT, boxes, ramps, pads, pickups, spawns, signs, lamps, props, solid: boxes.filter(b => !b.nocol) };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
