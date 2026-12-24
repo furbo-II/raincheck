@@ -14,10 +14,10 @@ for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
   for (const y of [...hs].sort((a, b) => a - b)) {
     if (SIM.hitBox(x, y + .02, z, .3)) continue; if (r && y < SIM.rampH(r, x, z) - .05) continue;
     const sup = y < .01 && !MAP.pit || (r && Math.abs(SIM.rampH(r, x, z) - y) < .05) || SIM.hitBox(x, y - .1, z, .12, .05); if (!sup) continue;
-    const [X, Z] = roomy(x, y, z), n = { i: nodes.length, x: X, y, z: Z, l: [], g: 0, f: 0, p: null, v: 0, c: 0 }; nodes.push(n); cols[k * NX + i].push(n);
+    const [X, Z] = roomy(x, y, z); if (SIM.rampBlocks(X, y, Z)) continue; const n = { i: nodes.length, x: X, y, z: Z, l: [], g: 0, f: 0, p: null, v: 0, c: 0 }; nodes.push(n); cols[k * NX + i].push(n);
   }
 }
-const clear = (a, b, y) => { const m = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / .25), w = SIM.HW - .01; for (let t = 1; t < m; t++) if (SIM.hitBox(a.x + (b.x - a.x) * t / m, y, a.z + (b.z - a.z) * t / m, w, 1.75)) return false; return true; };
+const clear = (a, b, y) => { const m = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / .25), w = SIM.HW - .01; for (let t = 1; t < m; t++) if (SIM.hitBox(a.x + (b.x - a.x) * t / m, y, a.z + (b.z - a.z) * t / m, w, 1.75) || SIM.rampBlocks(a.x + (b.x - a.x) * t / m, y, a.z + (b.z - a.z) * t / m)) return false; return true; };
 for (const a of nodes) {
   const i = Math.floor(a.x + W), k = Math.floor(a.z + D);
   for (let dk = -1; dk <= 1; dk++) for (let di = -1; di <= 1; di++) {
