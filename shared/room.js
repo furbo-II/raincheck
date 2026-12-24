@@ -20,6 +20,8 @@ const DIFF = [ // reaction s, aim error rad, turn rad/s, burst discipline
   { react: .55, err: .085, turn: 3.6, fire: .5, dash: .2 }, { react: .32, err: .048, turn: 5.5, fire: .75, dash: .5 }, { react: .18, err: .024, turn: 9, fire: .95, dash: .9 }];
 const wrap = a => { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a += 6.283185; return a; };
 
+// look along the way to the zone, not at a wall
+const face = (s, z) => { const w = NAV.path(NAV.nearest(s.x, s.y, s.z), z.nodes[z.nodes.length >> 1]); let t = null; for (const e of (w || []).slice(2, 14)) { if (!SIM.los(s.x, s.y + EYE, s.z, e.n.x, e.n.y + 1.2, e.n.z)) break; t = e.n; } return t ? Math.atan2(-(t.x - s.x), -(t.z - s.z)) : s.a; };
 class Room {
   constructor(send, o = {}) {
     this.send = send; this.o = { max: 8, bots: true, diff: 1, teams: false, goal: 150, time: 420, ...o };
@@ -95,7 +97,7 @@ class Room {
     let best = null, bs = -1e9; for (const s of MAP.spawns) { let d = 60; for (const q of this.pl.values()) if (q !== p && q.hp > 0 && !(this.o.teams && q.team === p.team)) { let e = Math.hypot(q.s.x - s.x, q.s.z - s.z); if (e < 45 && SIM.los(q.s.x, q.s.y + EYE, q.s.z, s.x, s.y + 1.2, s.z)) e *= .5; d = Math.min(d, e); } const z = ZONES[this.zi]; d = Math.min(d, 26) - Math.abs(Math.hypot((z.x0 + z.x1) / 2 - s.x, (z.z0 + z.z1) / 2 - s.z) - 22) * .25 + Math.random() * 5; if (d > bs) { bs = d; best = s; } }
     const w = p.s.w, seq = p.s.seq, lb = p.s.lb; p.s = SIM.newPlayer(); Object.assign(p.s, { x: best.x, y: best.y, z: best.z, yaw: best.a, w, seq, lb }); p.hp = 100; p.sh = 0; p.over = 0; p.dead = 0; p.prot = 1.4; p.still = 0; p.seen = 0; p.sx = best.x; p.sz = best.z; p.hist.length = 0; p.dmgBy.clear(); p.life = (p.life || 0) + 1;
     if (p.bot) { p.bot.yaw = best.a; p.bot.pitch = 0; p.bot.path = null; p.bot.tgt = null; p.bot.think = 0; }
-    this.all({ k: 'spawn', id: p.id, x: best.x, y: best.y, z: best.z, a: best.a });
+    this.all({ k: 'spawn', id: p.id, x: best.x, y: best.y, z: best.z, a: face(best, ZONES[this.zi]) });
   }
   // ---- one player command
   cmd(p, c) {

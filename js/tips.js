@@ -1,0 +1,15 @@
+'use strict';
+// A few hints in the first match. Each one goes away once you have done it, and none come back.
+{
+const e = document.getElementById('tip'), k = (t, p, d) => GAME.touch ? t : GAME.pad ? p : d, near = (l, r) => l.some(q => Math.hypot(q.x - GAME.s.P.x, q.z - GAME.s.P.z) < r);
+let from = null, t = -3.2, i = 0, shown = 0; const TIPS = [
+  [() => k('Slide your left thumb to move, your right thumb to look', 'Left stick moves, right stick looks', 'Move with W A S D and look with the mouse'), s => Math.hypot(s.P.x - from.x, s.P.z - from.z) > 5],
+  [() => 'Follow the pink marker. Points come from standing in the zone alone', s => s.zone.o === s.me && s.zone.s === 1],
+  [() => k('Tap Jump twice to jump again in the air', 'Press A twice to jump again in the air', 'Press Space twice to jump again in the air'), s => s.P.jumps === 2],
+  [() => k('Tap Dash to slip out of a fight', 'Press B to dash out of a fight', 'Press Shift to dash out of a fight'), s => s.P.dashCd > 0],
+  [() => k('Tap a weapon name to switch. Each has its own best range', 'Press Y to change weapon. Each has its own best range', 'Press 1 to 4 to change weapon. Each has its own best range'), s => s.P.w !== 0],
+  [() => 'Green rings throw you up to the roofs', s => s.P.pad > 0]
+];
+const done = () => { OPT.tips = i; saveOpt(); };
+GAME.tips = dt => { const s = GAME.s; if ((OPT.tips || 0) >= TIPS.length || GAME.paused || s.state !== 'play') { e.hidden = true; return; } i = OPT.tips || 0; if (!s.alive) { from = null; e.hidden = true; return; } from ??= { x: s.P.x, z: s.P.z }; t += dt; if (t < 0) { e.hidden = true; return; } const x = TIPS[i]; e.hidden = false; const w = x[0](); if (e.textContent !== w) e.textContent = w; shown += dt; if (shown > .8 && x[1](s) || shown > 22) { i++; shown = 0; t = -3; done(); } };
+}
