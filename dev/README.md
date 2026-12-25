@@ -13,6 +13,12 @@ First run `ln -sfn .. dev/public` from the repository root. The tests and the ba
 - `dev/tools/bake.sh 2`: rebuilds `assets/baked.js`. Needed after any change to `shared/map.js` or `shared/faces.js`.
 - `MAP=1` in front of any test or of `bake.sh` picks the second map. `falls.js` counts falls and leaps there, `views.js` takes pictures from fixed places.
 
+## Sound
+
+`js/audio.js` places sounds in the world, `assets/sounds.js` holds them. `python3 dev/tools/sounds.py <folder>` rebuilds the file from CC0 recordings: the folder needs the npm packages `@adatechnology/game-audio@0.16.10`, `game-sound-effects@0.2.5` and `@fastmotion/sfx@0.7.0`, each fetched with `npm pack` and unpacked into `_adatechnology_game-audio`, `game-sound-effects` and `_fastmotion_sfx`. It refuses recordings from the first package that are not CC0. Needs Python with numpy, scipy, librosa and soundfile, and ffmpeg.
+
+`node dev/test/sound.js out.wav match 25 0` records what a player hears in a match with weapon 0, `play` records single sounds.
+
 ## Core run
 
 The gates stay shut until `LOCK` seconds after a new core was first picked up, so the other team can always get to the carrier in time.
