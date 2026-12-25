@@ -11,4 +11,4 @@ A small sci-fi first person shooter that runs in the browser. Fight over a captu
 - Keyboard and mouse, controllers and touch all work. On a phone, add the page to the Home Screen to play without browser bars.
 - `shared/` holds the map, movement, weapons and match rules. `js/` holds rendering, sound, networking and menus. The lighting in `assets/` is precomputed for this map.
 
-Uses three.js and PeerJS, both MIT licensed. The sounds are CC0 recordings, see `assets/SOUNDS.md`.
+Uses three.js and PeerJS, both MIT licensed. The sounds are CC0 recordings, see `assets/SOUNDS.md`. The surfaces are CC0 photo scans, see `assets/tex/SOURCES.md`.

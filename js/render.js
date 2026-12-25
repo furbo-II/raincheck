@@ -57,7 +57,9 @@ void main(){ int m=int(vM.x+.5); vec3 n=normalize(vN); vec3 v=uCam-vW; if(uFlip<
   if(vM.z>.5||uFlip<0.||dist>48.) emi=wcM*on*(.35+.65*vn(q*vec2(3.,7.)+id*9.))*A.a*(.35+.75*h21(id+3.))*.95;
   else { // look into a room: walk the view ray to the back wall, side wall, floor or ceiling
    vec2 sz=uScale[m]/wc; vec3 rd=vec3(-dot(v,T)/sz.x,-dot(v,Bt)/sz.y,max(.02,dot(v,n))/(2.2+1.6*h21(id+7.))); vec2 tt=(step(vec2(0.),rd.xy)-q)/(max(abs(rd.xy),vec2(1e-3))*(step(vec2(0.),rd.xy)*2.-1.)); float tz=1./rd.z,t=min(min(tt.x,tt.y),tz); vec3 hp=vec3(q,0.)+rd*t; float k=h21(id+vec2(vM.y,5.)); if(vW.y<3.4&&uMist<.5) k=.3+.4*k; vec3 rm;
-   if(t==tz){ float f=smoothstep(.02,.0,abs(hp.x-.3-.4*k)-.14)*smoothstep(.02,0.,abs(hp.y-.62)-.10); rm=vec3(.62)*(.65+.5*hp.y); rm*=1.-f*.75; float sh=step(hp.y,.30+.35*h21(vec2(floor(hp.x*5.+k*9.),k*7.))); rm=mix(rm,vec3(.10,.09,.09),sh*.9); }
+   if(t==tz){ float f=smoothstep(.02,.0,abs(hp.x-.3-.4*k)-.14)*smoothstep(.02,0.,abs(hp.y-.62)-.10); rm=vec3(.62)*(.65+.5*hp.y); rm*=1.-f*.75; rm*=.35+.95*hp.y*hp.y; if(vW.y<3.4||k>.45){ vec2 g=vec2(hp.x*(15.+6.*k),hp.y*5.5),gi=floor(g),gf=fract(g); float r1=h21(gi+k*31.),r2=h21(gi*1.7+k*13.); // shelves with goods or files
+     float it=step(gf.y,.30+.55*r1)*step(.07,gf.x)*step(.12,r2); vec3 go=mix(vec3(.30,.26,.21),vec3(.07)+.24*r1*vec3(1.,.9,.8)+.10*vec3(h21(gi+3.),h21(gi+5.),h21(gi+9.)),.8); float on2=step(hp.y,.80)*step(.10,abs(fract(hp.x*3.+k)-.5)*-1.+.60); rm=mix(rm,mix(vec3(.055,.05,.045),go*(.45+.8*hp.y),it)*(1.-.75*step(.92,gf.y)),on2); }
+    else { float sh=smoothstep(.015,-.015,hp.y-.24-.22*vn(vec2(hp.x*4.+k*9.,k*7.))); rm=mix(rm,vec3(.07,.065,.06),sh*.92); } }
    else if(t==tt.y) rm=rd.y>0.?vec3(.55)+6.*smoothstep(.10,.06,abs(hp.x-.5))*step(abs(hp.z-.5),.32):vec3(.16)*(.6+hp.z); else rm=vec3(.42)*(.5+.5*hp.y)*(1.-.35*hp.z);
    float bl=k>.72?step(.35,fract(q.y*13.))*.8+.1:0.; if(k<.28) bl=smoothstep(.02,-.02,abs(q.x-.5)-.14-.2*k)*-.9+.9; rm=mix(rm,vec3(.42)*(.7+.3*sin(q.x*40.)*step(k,.28)),bl); // blinds or curtains
    if(vW.y<3.4&&uMist<.5) on=max(on,step(.45,h21(vec2(floor(id.x*.5),vM.y+2.)))*.8); emi=wcM*rm*A.a*(on*(.42+.62*h21(id+3.))+.022); if(vW.y<3.4) emi*=.62; } }
@@ -66,7 +68,7 @@ void main(){ int m=int(vM.x+.5); vec3 n=normalize(vN); vec3 v=uCam-vW; if(uFlip<
   vec2 g=vW.xz; vec4 rd=texture2D(uRoad,(g+vec2(46.,38.))/vec2(92.,76.)); alb=mix(alb,rd.rgb*(.6+A.r*.6),rd.a*.8);
   float roof=texture2D(uRoof,(g+vec2(46.,38.))/vec2(92.,76.)).r*31.9; float open=1.-smoothstep(.6,2.2,roof);
   float pd=vn(g*.23+3.)*.6+vn(g*.71)*.3+vn(g*2.3)*.1; float puddle=smoothstep(.50,.60,pd)*mix(.25,1.,open); wet=mix(.45,1.,open);
-  vec2 rp=vec2(0.); if(uMist<.5&&open>.1&&dist<26.) for(int k=0;k<2;k++){ vec2 p=g*(1.7+float(k)*.9)+float(k)*7.3; vec2 id=floor(p); vec2 f=fract(p)-.5; float h=h21(id); float t=fract(uTime*(.9+h*.5)+h*7.); vec2 o=(vec2(h21(id+1.),h21(id+2.))-.5)*.5; vec2 dd=f-o; float r=length(dd); rp+=dd/max(r,.01)*sin((r-t*.45)*46.)*smoothstep(.07,.0,abs(r-t*.45))*(1.-t); }
+  vec2 rp=vec2(0.); if(uMist<.5&&open>.1&&dist<26.) for(int k=0;k<2;k++){ vec2 p=g*(2.7+float(k)*1.3)+float(k)*7.3; vec2 id=floor(p); vec2 f=fract(p)-.5; float h=h21(id); float t=fract(uTime*(.9+h*.5)+h*7.); vec2 o=(vec2(h21(id+1.),h21(id+2.))-.5)*.5; vec2 dd=f-o; float r=length(dd); rp+=dd/max(r,.01)*sin((r-t*.45)*46.)*smoothstep(.07,.0,abs(r-t*.45))*(1.-t); }
   rp*=smoothstep(26.,8.,dist)*open; alb*=mix(1.,.55,wet); vec3 rn=normalize(vec3(nm.x*mix(.30,.02,puddle),1.,-nm.y*mix(.30,.02,puddle))+vec3(rp.x,0.,rp.y)*(.10+.16*puddle));
   float fr=.035+.965*pow(1.-max(0.,dot(v,rn)),5.); vec2 su=gl_FragCoord.xy/uRes; su+=rn.xz*vec2(.32,.55)/(1.+dist*.05); su.y-=0.; float lod=mix(4.6,.4,puddle)+nm.x*0.;
   vec2 st=vec2(0.,mix(.045,.006,puddle)); lod=max(.4,lod-1.); vec3 rf=uReflOn>.5?textureLod(uRefl,su,lod).rgb*.4+(textureLod(uRefl,su+st,lod).rgb+textureLod(uRefl,su-st,lod).rgb)*.3:skyCol(reflect(-v,rn)); spec=rf*(fr*1.0+mix(.10,.30,puddle))*wet; nn=normalize(mix(nn,rn,.7));
@@ -233,7 +235,7 @@ void main(){ vec2 c=v-.5; float r=length(c*vec2(1.,.8)); vec2 o=c*r*r*(.006+hurt
 GFX.init = async (canvas, progress = () => { }) => {
   const r = GFX.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; THREE.ColorManagement.enabled = false;
   progress(.1, 'Painting surfaces'); await new Promise(q => setTimeout(q, 20)); try { await Promise.race([document.fonts.load('800 40px "Big Shoulders Display"'), new Promise(q => setTimeout(q, 2500))]); } catch { }
-  [U.uTexA.value, U.uTexB.value] = TEX.make(); U.uSign.value = TEX.signs(); U.uSheet.value = GFX.sheet(); GFX.viewGuns(); GFX.robotGeo(); await new Promise(q => setTimeout(q, 20));
+  await TEX.load(); [U.uTexA.value, U.uTexB.value] = await TEX.make(); U.uSign.value = TEX.signs(); U.uSheet.value = GFX.sheet(); GFX.viewGuns(); GFX.robotGeo(); await new Promise(q => setTimeout(q, 20));
   const sc = GFX.scene = new THREE.Scene(), W = GFX.world = new THREE.Group(); sc.add(W); GFX.cam = new THREE.PerspectiveCamera(80, 1, .05, 260);
   const mesh = (g, m, o = 0) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = o; W.add(q); return q; };
   mesh(new THREE.IcosahedronGeometry(1, 3), GFX.mat.sky, 5); GFX.holo = mesh(holoGeo(), GFX.mat.holo, 8);
