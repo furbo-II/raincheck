@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id), K = GAME.kit, TEAM = ['Cyan', 'Pink'], rows = new Map(), place = new Map(); let shown = {}, lead = 0, said = -1e9, near = false;
 const sorted = () => [...GAME.s.ps.values()].sort((a, b) => b.s - a.s || b.k - a.k || (place.get(a.id) ?? 99) - (place.get(b.id) ?? 99)); // equal points keep their order, so nobody jumps back and forth
 const sum = (l, t) => GAME.core.on() ? GAME.s.core?.g[t] ?? 0 : l.reduce((a, p) => a + (p.tm === t ? p.s : 0), 0);
-const goal = () => { const o = GAME.s.o; return o.mode === 'core' ? CORE.GOALS : o.teams ? o.goal * 2 : o.goal; }, target = () => GAME.core.on() ? `First to ${goal()} goals` : `First to ${goal()} points`;
+const goal = () => { const o = GAME.s.o; return o.mode === 'core' ? CORE.GOALS : o.teams ? o.goal * 4 : o.goal; }, target = () => GAME.core.on() ? `First to ${goal()} goals` : `First to ${goal()} points`;
 // one line of the ranking. It stays in the page and slides to its new place; only what changed is touched
 const line = (key, cls) => { let r = rows.get(key); if (!r) { const e = document.createElement('li'), q = ['i', 'span', 'b'].map(t => document.createElement(t)); e.className = cls; e.append(...q); $('ranks').append(e); rows.set(key, r = { e, q, v: [] }); } r.on = 1; return r; };
 const put = (r, i, rank, name, pts, share, color) => {

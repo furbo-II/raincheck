@@ -105,7 +105,7 @@ class Room {
       k.at = PICK[k.t]; this.all({ k: 'pick', i: k.i, id: p.id, t: k.t }); break; } }
   }
   finish() {
-    let win = null; if (this.core) win = CORE.over(this); else if (this.o.teams) { const s = [0, 0]; for (const p of this.pl.values()) s[p.team] += p.score; if (Math.max(...s) >= this.o.goal * 2 || this.left <= 0) win = { tm: s[0] >= s[1] ? 0 : 1 }; }
+    let win = null; if (this.core) win = CORE.over(this); else if (this.o.teams) { const s = [0, 0]; for (const p of this.pl.values()) s[p.team] += p.score; if (Math.max(...s) >= this.o.goal * 4 || this.left <= 0) win = { tm: s[0] >= s[1] ? 0 : 1 }; }
     else { const top = [...this.pl.values()].sort((a, b) => b.score - a.score || b.kills - a.kills)[0]; if (top && (top.score >= this.o.goal || this.left <= 0)) win = { id: top.id }; }
     if (win) { this.state = 'end'; this.left = 11; this.boss = null; this.all({ k: 'end', win, ps: this.roster(), left: this.left }); }
   }

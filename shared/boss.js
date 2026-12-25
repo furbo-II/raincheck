@@ -58,7 +58,7 @@ const straight = (W, b, n) => { const d = Math.hypot(n.x - b.x, n.z - b.z), m = 
 const say = (r, e, o = {}) => r.all({ k: 'boss', e, ...o }), f2 = v => Math.round(v * 100) / 100;
 const reset = r => { r.boss = null; r.bossed = r.o.boss ? 0 : 1; if (r.o.boss) ways(); };
 const centre = r => { if (r.core) return r.core; const z = root.ZONES[r.zi]; return { x: (z.x0 + z.x1) / 2, y: Math.max(0, z.y0), z: (z.z0 + z.z1) / 2 }; };
-const due = r => { if (r.bossed || r.left < 40) return false; if (r.o.bossNow) return r.t > 1; if (r.left < r.o.time * .55) return true; if (r.core) return Math.max(...r.core.g) > 1; const s = [...r.pl.values()]; return r.o.teams ? Math.max(...[0, 1].map(t => s.filter(p => p.team === t).reduce((a, p) => a + p.score, 0))) > r.o.goal * .8 : Math.max(0, ...s.map(p => p.score)) > r.o.goal * .4; };
+const due = r => { if (r.bossed || r.left < 40) return false; if (r.o.bossNow) return r.t > 1; if (r.left < r.o.time * .55) return true; if (r.core) return Math.max(...r.core.g) > 1; const s = [...r.pl.values()]; return r.o.teams ? Math.max(...[0, 1].map(t => s.filter(p => p.team === t).reduce((a, p) => a + p.score, 0))) > r.o.goal * 1.6 : Math.max(0, ...s.map(p => p.score)) > r.o.goal * .4; };
 const come = r => {
   const W = ways(), z = centre(r); let best = null, bs = -1e9;
   for (let i = 0; i < 90; i++) { const w = W.all[Math.floor(Math.random() * W.all.length)]; if (W.groups[w.c].length < 24) continue; let d = 40; for (const p of r.pl.values()) if (p.hp > 0) { let e = Math.hypot(p.s.x - w.x, p.s.z - w.z); if (e < 45 && SIM.los(p.s.x, p.s.y + 1.6, p.s.z, w.x, w.y + 2.4, w.z)) e *= .5; d = Math.min(d, e); } const v = Math.min(d, 18) * 1.5 - Math.abs(Math.hypot(w.x - z.x, w.z - z.z) - 22) * .5; if (v > bs) { bs = v; best = w; } }
