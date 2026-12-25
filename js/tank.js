@@ -10,7 +10,7 @@ void main(){ float k=mod(aJ,32.); int b=int(k+.5)*3; vec4 p=vec4(position,1.),r0
 let D = null, FSX = ''; const PIC = { uFA: { value: null }, uFB: { value: null } };
 const swap = (s, a, b) => { if (!s.includes(a)) console.warn('tank shader: missing', a); return s.replaceAll(a, b); };
 const load = async () => {
-  const big = !matchMedia('(pointer: coarse)').matches, t = big ? 'l' : 's', v = typeof window.V === 'undefined' ? '' : '?v=' + window.V, img = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'assets/tank/' + n + '.webp' + v; });
+  const big = !matchMedia('(pointer: coarse)').matches, t = big ? 'l' : 's', v = typeof V === 'undefined' ? '' : '?v=' + V, img = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'assets/tank/' + n + '.webp' + v; });
   const [buf, a, b] = await Promise.all([fetch('assets/tank/tank.bin' + v).then(r => r.arrayBuffer()), img(t), img(t + '-n')]), n = new Uint32Array(buf, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), at = (T, i) => new T(buf, 4 + n + h.off[i][0], h.off[i][1]), pos = at(Int16Array, 0), uv = at(Uint16Array, 1), idx = at(Uint16Array, 2), nor = at(Int8Array, 3);
   // colour with the lamps in the fourth channel, and bumps with roughness and metal. A row of the picture at a time, so that no frame has to wait long
   const M = a.width, c = document.createElement('canvas'); c.width = M; c.height = M; const g = c.getContext('2d', { willReadFrequently: true }), X = new Uint8Array(M * M * 4), Y = new Uint8Array(M * M * 4), rest = () => new Promise(q => setTimeout(q, 0)), S = M >> 2;
