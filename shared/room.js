@@ -231,7 +231,7 @@ class Room {
       if (best) { if (b.tgt !== best.id) { b.tgt = best.id; b.see = 0; b.ex = (Math.random() - .5) * 6 * D.err; b.ey = (Math.random() - .5) * 4 * D.err; } b.last = { x: best.s.x, y: best.s.y, z: best.s.z, t: this.t }; }
       else if (b.tgt && this.t - (b.last?.t || 0) > .6) b.tgt = null;
       if (best && !s.load && s.g && this.t > (b.hideT || 0) && (s.rel > .5 || p.hp < 45) && D.react < 1) { b.hideT = this.t + 5; const c = this.cover(p, best); if (c) { b.path = c; b.pi = 1; b.stuck = 0; b.hide = b.re = this.t + 1 + Math.random() * .8; } }
-      if (!(b.esc > 0) && !(this.t < b.hide) && (!b.path || b.pi >= b.path.length || this.t > b.re)) {
+      if (!(b.esc > 0) && !(this.t < b.hide) && (!b.path || b.pi >= b.path.length || this.t > b.re) && this.planned !== this.tick) { this.planned = this.tick; // one way to look for per step, so that the step stays short
         let g = null; const low = p.hp < 45 && !s.load, inz = !this.core && inZone(z, s);
         if (low || !s.load && Math.random() < .12) { let dd = low ? 30 : 14; for (const k of this.picks) if (k.at <= 0 && (k.t !== 'health' || p.hp < 80) && (k.t !== 'shield' || p.sh < 40)) { const d = Math.hypot(k.x - s.x, k.z - s.z) + Math.abs(k.y - s.y) * 2; if (d < dd) { dd = d; g = NAV.nearest(k.x, k.y, k.z); } } }
         if (!g && fan && !s.load && Math.random() < .8) { const a = Math.random() * 6.283; g = NAV.nearest(B.x + Math.cos(a) * 10, B.y, B.z + Math.sin(a) * 10); } if (!g && this.core) g = CORE.goal(this, p);
