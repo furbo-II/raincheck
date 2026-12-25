@@ -138,3 +138,4 @@ html.touch #boss i{height:5px;margin:3px 0 2px}
 @media(max-height:560px){html:not(.touch) #feed p:nth-last-child(n+4){display:none}}
 html:not(.touch) #arms{transition:opacity .35s,transform .35s}html:not(.touch) #arms.off{opacity:0;transform:translateY(10px)}
 #earned .tip{font-weight:400;color:#d6dcdc}
+#tags div:not(:first-child){filter:opacity(.72)}

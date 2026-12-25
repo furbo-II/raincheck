@@ -148,7 +148,7 @@ class Room {
     for (const [q, m] of hit) this.hurt(q, p, m.d * (p.over > 0 ? 2 : 1), m.head, ox, oz, s.w, w.push);
   }
   hurt(q, p, d, head, fx, fz, w, push = 0) {
-    if (q.hp <= 0 || q.prot > 0 && q !== p) return; if (q.s.load && p && p !== q) d *= MAP.core.tough || CORE.TOUGH; if (p && p.bot && !q.bot) d *= (DIFF[this.o.diff] || DIFF[1]).hit; q.hitT = this.t; d = Math.round(d); if (d <= 0) return; const ab = Math.min(q.sh, Math.ceil(d * .75)); q.sh -= ab; q.hp -= d - ab;
+    if (q.hp <= 0 || q.prot > 0 && q !== p) return; if (q.s.load && p && p !== q) d *= MAP.core.tough || CORE.TOUGH; if (p && p.bot && !q.bot) d *= (DIFF[this.o.diff] || DIFF[1]).hit; q.hitT = this.t; d = Math.round(d); if (d <= 0) return; const ab = Math.min(q.sh, Math.ceil(d * .75)); q.sh -= ab; q.hp -= d - ab; if (q.hp < 1) q.hp = 0; /* healing leaves fractions, and the display would show a living player with 0 */
     if (push && q !== p) { const l = Math.hypot(q.s.x - fx, q.s.z - fz) || 1; q.s.vx += (q.s.x - fx) / l * push; q.s.vz += (q.s.z - fz) / l * push; }
     if (p && p !== q) q.dmgBy.set(p.id, this.t); if (q.bot && p && p !== q) { q.bot.hurt = p.id; q.bot.hurtT = this.t; }
     const m = { k: 'hurt', id: q.id, by: p ? p.id : 0, d, head: head ? 1 : 0, hp: Math.max(0, q.hp), sh: q.sh, x: fx, z: fz }; for (const o of [q, p]) if (o && !o.bot) { this.send(o.id, m); if (o === p && q === p) break; }
