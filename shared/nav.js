@@ -25,7 +25,7 @@ for (const a of nodes) {
     for (const b of cols[(k + dk) * NX + i + di]) {
       const dy = b.y - a.y; const top = Math.max(a.y, b.y);
       if (Math.abs(dy) <= .72 && (Math.abs(dy) <= .48 || SIM.onRamp(a.x, a.z, .8) && SIM.onRamp(b.x, b.z, .8)) && clear(a, b, top + .45)) a.l.push([b, len + Math.abs(dy), 0]);
-      else if (dy > 0 && dy <= 1.35 && !(di && dk) && clear(a, b, top + .05)) a.l.push([b, len + 2.5, 1]);
+      else if (dy > 0 && dy <= 1.35 && !(di && dk) && clear(a, b, top + .05)) a.l.push([b, len + 5, 1]);
       else if (dy < 0 && dy > -5 && !(di && dk) && clear(a, b, top + .1) && !SIM.hitBox(b.x, b.y + .1, b.z, .3, 1.7 - dy)) a.l.push([b, len + 1 - dy * .2, 2]);
     }
   }
@@ -36,10 +36,10 @@ const start = (x, y, z) => { const i = Math.floor(x + W), k = Math.floor(z + D);
 // where each pad lands, found by flying it
 for (const d of MAP.pads) {
   const p = SIM.newPlayer(); p.x = d.x; p.y = d.y || 0; p.z = d.z; let t = 0, fly = 0; for (; t < 240; t++) { SIM.move(p, { b: 0, yaw: 0, pitch: 0, w: 0 }); if (!p.g) fly = 1; else if (fly) break; }
-  const a = nearest(d.x, d.y || 0, d.z), b = nearest(p.x, p.y, p.z); d.land = { x: p.x, y: p.y, z: p.z }; if (a && b && a !== b) { a.pad = b; a.l.push([b, 4, 3]); }
+  const a = nearest(d.x, d.y || 0, d.z), b = nearest(p.x, p.y, p.z); d.land = { x: p.x, y: p.y, z: p.z }; if (a && b && a !== b) { a.pad = b; a.l.push([b, 7, 3]); }
 }
 // gaps to leap across, listed in the map
-for (const [x, z, X, Z] of MAP.leaps || []) { const a = nearest(x, 0, z), b = nearest(X, 0, Z); a.l.push([b, 4, 4]); b.l.push([a, 4, 4]); }
+for (const [x, z, X, Z] of MAP.leaps || []) { const a = nearest(x, 0, z), b = nearest(X, 0, Z); a.l.push([b, 8, 4]); b.l.push([a, 8, 4]); }
 for (const n of nodes) for (const d of MAP.pads) if (!n.pad && Math.abs(n.y - (d.y || 0)) < .1 && Math.hypot(n.x - d.x, n.z - d.z) < 1.1) n.c = 6; // walk around pads unless meaning to use them
 // keep only what can be reached from the plaza
 const seen = new Set(), q = [nearest(...(MAP.home || [4, 0, 0]))]; seen.add(q[0]); while (q.length) for (const [b] of q.pop().l) if (!seen.has(b)) { seen.add(b); q.push(b); }

@@ -4,7 +4,7 @@ The game itself is plain static files in the folder above. Nothing here is loade
 
 First run `ln -sfn .. dev/public` from the repository root. The tests and the baker expect the game at `dev/public`. The link is ignored by git, because a link to its own parent would break the page build.
 
-- `node dev/test/nav.js`, `bots.js 1`, `feel.js`, `deadends.js`, `traps.js`, `zones.js`, `life.js`, `adapt.js`: rules, automatic picture quality, movement and bots, no browser.
+- `node dev/test/nav.js`, `bots.js 1`, `feel.js`, `deadends.js`, `traps.js`, `zones.js`, `life.js`, `hops.js` (how often bots jump), `adapt.js`: rules, automatic picture quality, movement and bots, no browser.
 - `node dev/test/play.js /tmp/out 2,6`: plays in headless Chromium and saves pictures. `phone.js /tmp/out` does so with real touch events, `keys.js` checks every key and mouse button.
 - `breaks.js`, `nade.js`, `strike.js`: breakable things, grenades and the orbital strike. `film.js`: opening flight and podium. `long.js`: short matches one after another, watching errors and memory.
 - `trailer.js`: repeatable film shots, see the top of the file.
@@ -12,6 +12,12 @@ First run `ln -sfn .. dev/public` from the repository root. The tests and the ba
 - `MODE=core node dev/test/lag.js 3 25`: the same with a slow, lossy connection, a late guest, a guest that vanishes and a host that closes the tab. `soak.js 1 60`: bot matches without a browser, reports broken numbers, bots that hang, quick deaths after a spawn and what each weapon does.
 - `dev/tools/bake.sh 2`: rebuilds `assets/baked.js`: light on every surface, its main direction, probes for moving things and the light in the air. Signs, lamps and strips get their real-world colours in `shared/maps.js`; how strongly they shine is in `dev/tools/dump.js`. `faces.js` in `dev/test` takes pictures of bots up close. Needed after any change to `shared/map.js` or `shared/faces.js`.
 - `MAP=1` in front of any test or of `bake.sh` picks the second map. `falls.js` counts falls and leaps there, `views.js` takes pictures from fixed places.
+
+## Sound
+
+`js/audio.js` places sounds in the world, `assets/sounds.js` holds them. `python3 dev/tools/sounds.py <folder>` rebuilds the file from CC0 recordings: the folder needs the npm packages `@adatechnology/game-audio@0.16.10`, `game-sound-effects@0.2.5` and `@fastmotion/sfx@0.7.0`, each fetched with `npm pack` and unpacked into `_adatechnology_game-audio`, `game-sound-effects` and `_fastmotion_sfx`. It refuses recordings from the first package that are not CC0. Needs Python with numpy, scipy, librosa and soundfile, and ffmpeg.
+
+`node dev/test/sound.js out.wav match 25 0` records what a player hears in a match with weapon 0, `play` records single sounds.
 
 ## Core run
 

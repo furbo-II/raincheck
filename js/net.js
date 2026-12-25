@@ -1,7 +1,7 @@
 'use strict';
 // How players reach a match. A link has send(message), onmsg(message), onclose(reason) and close().
 // Local: the room runs in this page. Host: same, plus friends over WebRTC. Guest: talks to a host's page.
-const NET = { V: 7, room: null, code: null, prefix: 'raincheck-v1-' };
+const NET = { V: 9, room: null, code: null, prefix: 'raincheck-v1-' };
 {
 const S = SIM.STATE;
 // ---- compact binary for the two messages that are sent many times a second
