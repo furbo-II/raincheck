@@ -92,7 +92,7 @@ def layer(name):
 def strip(A,C,N,at,size,deg):
     """a small lamp strip in the player's colour, sewn on with a dark border"""
     yy,xx=np.mgrid[0:S,0:S].astype(np.float32)/S; c,s=np.cos(np.radians(deg)),np.sin(np.radians(deg)); x,y=(xx-at[0])*c+(yy-at[1])*s,-(xx-at[0])*s+(yy-at[1])*c; b=(abs(x)<size[0]/2+.004)&(abs(y)<size[1]/2+.004); C[b]=.07; N[b]=[.5,.5,.6,0]; A[(abs(x)<size[0]/2)&(abs(y)<size[1]/2)]=1
-LAYER_FN=globals().get('LAYER_FN',{})
+
 def urban(c,w=22):
     """field uniform without its pattern: only folds, straps and seams stay"""
     g=gray(c); hue=c[...,0]-c[...,2]; skin=sm(.12,.25,hue)[...,None]; G=lambda q,r: np.asarray(Image.fromarray((np.clip(q,0,1)*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r*len(q)/1024))).astype(np.float32)/255

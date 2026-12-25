@@ -17,7 +17,7 @@ const qb = (o, X, Y, Z) => { const t = X[0] + Y[1] + Z[2]; if (t > 0) { const s 
 const FX = V(), FY = V(), FZ = V(), frame = (o, d, h) => { set(FX, d); nrm(FX); add(FY, h, FX, -dot(h, FX)); nrm(FY); cross(FZ, FX, FY); return qb(o, FX, FY, FZ); };
 
 // ---------- files
-let D = null, NB = 0, B = null, REST = null; const LAY = ['ops', 'opsgear', 'street', 'army', 'armygear', 'heads', 'droid', 'gear'];
+let D = null, NB = 0, B = null, REST = null; const LAY = ['ops', 'opsgear', 'street', 'army', 'armygear', 'heads', 'droid', 'gear', 'cloth'];
 GFX.loadFigures = async () => {
   const big = !matchMedia('(pointer: coarse)').matches, v = typeof window.V === 'undefined' ? '' : '?v=' + window.V, img = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'assets/fig/' + (big ? 'l-' : 's-') + n + '.webp' + v; });
   const [buf, pics] = await Promise.all([fetch('assets/fig/fig.bin' + v).then(r => r.arrayBuffer()), Promise.all(LAY.map(n => Promise.all([img(n), img(n + '-n')])))]);
@@ -36,16 +36,16 @@ const rest = () => {
 };
 // ---------- shader: photographed cloth, skin and metal in the same light as everything else
 const FU = { uFA: { value: null }, uFB: { value: null } };
-const figU = () => ({ uB: { value: new Float32Array(26 * 12) }, uA: { value: Array.from({ length: 6 }, () => new THREE.Vector3(.2, .2, .2)) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uDye: { value: [new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 1, 1)] }, uHurt: { value: 0 }, uGhost: { value: 0 }, uFeet: { value: 0 }, uGone: { value: 0 }, uDead: { value: 0 }, uScene: { value: null }, uEdge: { value: new THREE.Vector4(0, 0, 0, 0) } });
-const VS = `attribute vec4 aB,aW; attribute vec3 aT; uniform vec4 uB[78]; varying vec3 vW,vN,vT;
+const figU = () => ({ uB: { value: new Float32Array(26 * 12) }, uDrag: { value: new THREE.Vector3() }, uA: { value: Array.from({ length: 6 }, () => new THREE.Vector3(.2, .2, .2)) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uDye: { value: [0, 1, 2].map(() => new THREE.Vector3(1, 1, 1)) }, uHurt: { value: 0 }, uGhost: { value: 0 }, uFeet: { value: 0 }, uGone: { value: 0 }, uDead: { value: 0 }, uScene: { value: null }, uEdge: { value: new THREE.Vector4(0, 0, 0, 0) } });
+const VS = `attribute vec4 aB,aW; attribute vec3 aT; uniform vec4 uB[78]; uniform vec3 uDrag; varying vec3 vW,vN,vT;
 void main(){ ivec4 b=ivec4(aB+.5)*3; vec4 r0=uB[b.x]*aW.x+uB[b.y]*aW.y+uB[b.z]*aW.z+uB[b.w]*aW.w,r1=uB[b.x+1]*aW.x+uB[b.y+1]*aW.y+uB[b.z+1]*aW.z+uB[b.w+1]*aW.w,r2=uB[b.x+2]*aW.x+uB[b.y+2]*aW.y+uB[b.z+2]*aW.z+uB[b.w+2]*aW.w;
- vec4 p=vec4(position,1.),w=modelMatrix*vec4(dot(r0,p),dot(r1,p),dot(r2,p),1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normalize(mat3(modelMatrix)*vec3(dot(r0.xyz,normal),dot(r1.xyz,normal),dot(r2.xyz,normal))); vN.y*=uFlip; vT=aT; gl_Position=projectionMatrix*viewMatrix*w; }`;
-const FS = `varying vec3 vW,vN,vT; uniform vec3 uA[6],uTint,uDye[2]; uniform samplerCube uEnv; uniform sampler2D uSheet,uScene; uniform sampler2DArray uFA,uFB; uniform float uEnvOn,uHurt,uGhost,uFeet,uGone,uDead; uniform vec4 uEdge; uniform vec2 uRes;
+ vec4 p=vec4(position,1.),w=modelMatrix*vec4(dot(r0,p),dot(r1,p),dot(r2,p),1.); if(aT.z>7.5){ float k=aT.y*aT.y; w.xyz+=uDrag*k*(1.+.3*sin(aT.x*9.+uTime*7.))+vec3(sin(uTime*2.1+aT.x*7.),0.,cos(uTime*1.7+aT.x*5.))*k*(.018+length(uDrag)*.09)*sin(aT.y*5.-uTime*4.+aT.x*3.); } vW=vec3(w.x,w.y*uFlip,w.z); vN=(mat3(modelMatrix)*vec3(dot(r0.xyz,normal),dot(r1.xyz,normal),dot(r2.xyz,normal))); vN.y*=uFlip; vT=aT; gl_Position=projectionMatrix*viewMatrix*w; }`;
+const FS = `varying vec3 vW,vN,vT; uniform vec3 uA[6],uTint,uDye[3]; uniform samplerCube uEnv; uniform sampler2D uSheet,uScene; uniform sampler2DArray uFA,uFB; uniform float uEnvOn,uHurt,uGhost,uFeet,uGone,uDead; uniform vec4 uEdge; uniform vec2 uRes;
 vec3 cube(vec3 n){ vec3 q=n*n; return (n.x>0.?uA[0]:uA[1])*q.x+(n.y>0.?uA[2]:uA[3])*q.y+(n.z>0.?uA[4]:uA[5])*q.z; }
-void main(){ vec3 t=vec3(vT.xy,floor(vT.z+.5)); vec4 A=texture(uFA,t),M=texture(uFB,t); vec3 v=normalize(uCam-vW),g=normalize(vN),n=g; float dist=length(uCam-vW),near=1.-smoothstep(2.5,9.,dist),bead=0.;
+void main(){ vec3 t=vec3(vT.xy,floor(vT.z+.5)); vec4 A=texture(uFA,t),M=texture(uFB,t); vec3 v=normalize(uCam-vW),g=dot(vN,vN)>1e-5?normalize(vN):v,n=g; float dist=length(uCam-vW),near=1.-smoothstep(2.5,9.,dist),bead=0.;
  vec3 dpx=dFdx(vW),dpy=dFdy(vW); vec2 dux=dFdx(vT.xy),duy=dFdy(vT.xy); vec3 p2=cross(dpy,g),p1=cross(g,dpx),T=p2*dux.x+p1*duy.x,Bt=p2*dux.y+p1*duy.y; float im=1./sqrt(max(max(dot(T,T),dot(Bt,Bt)),1e-20)); T*=im; Bt*=im;
  vec2 nm=(M.xy-.5)*2.; n=normalize(g*sqrt(max(.05,1.-dot(nm,nm)))+T*nm.x-Bt*nm.y); if(dot(n,v)<0.) n=normalize(n-v*dot(n,v)*1.02);
- vec3 al=A.rgb*A.rgb; float ro=M.z,met=M.w,skin=smoothstep(.06,.16,A.r-A.b)*(1.-met); { vec3 k=mix(t.z>4.5?vec3(1.):t.z==1.||t.z==4.?uDye[1]:uDye[0],vec3(1.),skin); al=al*k/(1.+al*(k-1.)); }
+ vec3 al=A.rgb*A.rgb; float ro=M.z,met=M.w; if(t.z>7.5){ if(A.a<.5) discard; A.a=0.; } float skin=t.z>5.5?0.:smoothstep(.06,.16,A.r-A.b)*(1.-met); { vec3 k=t.z>5.5?mix(vec3(1.),uDye[2],smoothstep(.09,.20,al.g)*step(t.z,7.5)):mix(t.z>4.5?vec3(1.):t.z==1.||t.z==4.?uDye[1]:uDye[0],vec3(1.),skin); al=al*k/(1.+al*(k-1.)); }
  if(uGone>0.&&fract(sin(dot(floor(vW.xy*90.)+floor(vW.zz*90.),vec2(12.9898,78.233)))*43758.5453)<uGone*1.05) discard;
  // rain: cloth soaks from above, hard parts carry beads. Mud climbs up from the ground
  float wet=smoothstep(-.35,.75,g.y)*(1.-skin*.6),hard=smoothstep(.70,.48,ro); al=mix(al,vec3(dot(al,vec3(.3,.59,.11))),skin*.30); al*=mix(1.,.68,wet*(1.-hard)); ro=mix(ro,ro*.66,wet); float mud=smoothstep(.55,.02,vW.y-uFeet+(A.g-.2)*.25); al=mix(al,vec3(.040,.038,.035),mud*.6*(1.-met));
@@ -61,20 +61,17 @@ void main(){ vec3 t=vec3(vT.xy,floor(vT.z+.5)); vec4 A=texture(uFA,t),M=texture(
   vec3 e=mat3(viewMatrix)*n; vec2 at=gl_FragCoord.xy/uRes,o=e.xy*vec2(uRes.y/uRes.x,1.)*(.16/(1.+dist*.22))*(1.+.12*sin(vW.y*26.-uTime*5.)); vec3 b=vec3(texture2D(uScene,at+o*.92).r,texture2D(uScene,at+o).g,texture2D(uScene,at+o*1.08).b); b=b*(.93-.16*(1.-nv))+(spec*.10+vec3(.030,.034,.038)*pow(1.-nv,2.5));
   vec3 q=vW*vec3(5.,4.,5.); float x=0.; for(int k=0;k<3;k++){ vec3 a=floor(q),f=fract(q); f=f*f*(3.-2.*f); float w=0.; for(int j=0;j<8;j++){ vec3 d=vec3(j&1,(j>>1)&1,j>>2); vec3 m=mix(1.-f,f,d); w+=m.x*m.y*m.z*fract(sin(dot(a+d,vec3(12.99,78.23,37.72)))*43758.5453); } x+=w*(k==0?.56:k==1?.27:.17); q=q*3.7+5.; }
   x=uGhost*1.08-smoothstep(.22,.78,x); float m=smoothstep(0.,.05,x); c=mix(c,b,m)+(b*.9+vec3(.012,.018,.022))*m*(1.-smoothstep(.04,.12,x))*step(uGhost,.985); }
- gl_FragColor=vec4(c,1.); }`;
+ gl_FragColor=vec4(c.r<1e3&&c.g<1e3&&c.b<1e3?c:vec3(.02),1.); }`;
 const figMat = () => new THREE.ShaderMaterial({ uniforms: Object.assign(figU(), FU, U), vertexShader: C0 + VS, fragmentShader: C0 + FS });
 
 // ---------- looks: which pieces one figure wears
-// outfit: pieces, choice of heads, dye for cloth and for what is strapped on (times the photographed colour)
-const OUTFIT = [
-  { k: ['ops', 'opsgear'], h: [['hood', 'helmet'], ['hood']], d: [[1.5, 1.55, 1.7], [1.9, 1.9, 2.0]] },
-  { k: ['street'], h: [['faceA'], ['faceB'], ['faceC']], d: [[1.5, 1.45, 1.5], [1, 1, 1]] },
-  { k: ['army', 'armygear'], h: [['faceD', 'armyhelmet']], d: [[2.6, 2.7, 3.0], [2.6, 2.6, 2.8]] },
-  { k: ['ops', 'opsgear'], h: [['hood', 'helmet'], ['hood']], d: [[7.6, 7.3, 6.7], [2.2, 2.2, 2.3]] },
-  { k: ['street'], h: [['faceA'], ['faceB'], ['faceC']], d: [[2.2, 1.7, 1.55], [1, 1, 1]] },
-  { k: ['army', 'armygear'], h: [['faceD', 'armyhelmet']], d: [[6.4, 6.2, 5.8], [2.2, 2.2, 2.3]] }
-];
-const wears = look => { const o = OUTFIT[(look >> 1 & 7) % OUTFIT.length]; return { o, list: [...o.k, ...o.h[(look >> 4 & 7) % o.h.length]] }; };
+// what a figure can wear. d: dye for cloth, for what is strapped on and for hard shells (times the photographed colour)
+const BLACK = [.26, .27, .29], BONE = [.95, .92, .86], ASH = [.52, .53, .55];
+const OUTFIT = [['Black techwear', { k: 'ops', x: ['opsgear'], d: [[1.4, 1.45, 1.6], [1.7, 1.7, 1.8], BLACK] }], ['Leather jacket', { k: 'street', x: [], d: [[1.4, 1.35, 1.4], [1, 1, 1], ASH] }], ['Field grey', { k: 'army', x: ['armygear'], d: [[2.4, 2.5, 2.8], [2.4, 2.4, 2.6], BONE] }], ['White techwear', { k: 'ops', x: ['opsgear'], d: [[7.4, 7.1, 6.5], [2.0, 2.0, 2.1], BONE] }], ['Worn brown', { k: 'street', x: [], d: [[2.2, 1.7, 1.55], [1, 1, 1], BLACK] }], ['Field white', { k: 'army', x: ['armygear'], d: [[6.2, 6.0, 5.6], [2.0, 2.0, 2.1], ASH] }]];
+const HEADS = [['Visor helmet', ['hood', 'visor']], ['Lens mask', ['hood', 'lens']], ['Breather', ['faceA', 'breather']], ['Bare head', ['faceB']], ['Breather, red hair', ['faceB', 'breather']], ['Cap', ['faceC']]], ARMOUR = [['Shoulder plates', ['paulL', 'paulR']], ['None', []], ['Full plates', ['paulL', 'paulR', 'chest', 'shinL', 'shinR']], ['One shoulder', ['paulR', 'shinL', 'shinR']]], ARMS = [['Metal arm', ['armL'], 'L'], ['Sleeves', [], ''], ['Wrist screen', ['guard'], ''], ['Two metal arms', ['armL', 'armR'], 'LR']], BACK = [['Power pack', ['pack']], ['Torn cape', ['cape']], ['None', []]];
+const SHELL = [['Bone white', [.95, .92, .86]], ['Black', [.13, .135, .15]], ['Ash', [.36, .37, .39]], ['Sand', [.62, .52, .38]]].map(([n, c]) => [n, { k: '', x: ['droid'], d: [[1, 1, 1], [1, 1, 1], c] }]), SKULL = [['Visor', ['dHeadA']], ['Slit mask', ['dHeadB']], ['Visor and lenses', ['dHeadA', 'lens']]], EXTRA = [['None', []], ['Shoulder plates', ['paulL', 'paulR']], ['One shoulder', ['paulR']]], LIMB = [['Metal arms', ['armL', 'armR'], 'LR']], REAR = [['Power pack', ['pack']], ['None', []], ['Torn cape', ['cape']]];
+const KIT = [[OUTFIT, HEADS, ARMOUR, ARMS, BACK], [SHELL, SKULL, EXTRA, LIMB, REAR]];
+const pick = (l, n) => l[n % l.length], wears = look => { const [o, h, p, a, b] = KIT[look & 1].map((l, i) => pick(l, look >> (1 + i * 3) & 7)), k = o[1].k; return { o: o[1], list: [...(k ? [k, ...['L', 'R'].filter(s => !a[2].includes(s)).map(s => k + '_' + s)] : []), ...o[1].x, ...h[1], ...p[1], ...a[1], ...b[1]] }; };
 const made = new Map();
 const model = look => {
   const { list } = wears(look), key = list.join(); let G = made.get(key); if (G) return G; let n = 0; const c = [0, 0, 0]; for (const k of list) { const p = D.pieces[k]; n += p.v[1]; p.i.forEach((q, i) => { c[i] += q[1]; }); }
@@ -106,7 +103,7 @@ const GR = hq(GRIPR, PALMR), GL = hq(GRIPL, PALML), GV = hq(GRIPV, PALMV);
 GFX.robots = new Set();
 class Robot {
   constructor(scene, col, look = 0) {
-    this.look = look; this.droid = look & 1; this.lamp = 0; this.g = new THREE.Group(); const m = this.m = figMat(), gm = this.gm = GFX.robotMat(); m.uniforms.uTint.value.set(...GFX.COLORS[col % 8]); for (const k of ['uTint', 'uHurt', 'uGhost', 'uFeet', 'uGone', 'uDead', 'uScene', 'uEdge', 'uA']) gm.uniforms[k] = m.uniforms[k]; gm.uniforms.uMach.value = 1; gm.uniforms.uWet.value = .4; wears(look).o.d.forEach((d, i) => m.uniforms.uDye.value[i].set(...d));
+    this.look = look; this.droid = look & 1; this.lamp = this.droid || (look >> 4 & 7) % HEADS.length < 3 ? 1 : 0; this.g = new THREE.Group(); const m = this.m = figMat(), gm = this.gm = GFX.robotMat(); m.uniforms.uTint.value.set(...GFX.COLORS[col % 8]); for (const k of ['uTint', 'uHurt', 'uGhost', 'uFeet', 'uGone', 'uDead', 'uScene', 'uEdge', 'uA']) gm.uniforms[k] = m.uniforms[k]; gm.uniforms.uMach.value = 1; gm.uniforms.uWet.value = .4; wears(look).o.d.forEach((d, i) => m.uniforms.uDye.value[i].set(...d));
     this.geo = model(look); this.b = new THREE.Mesh(this.geo[0], m); this.gun = new THREE.Mesh(GFX.worldGuns()[0], gm); this.b.frustumCulled = this.gun.frustumCulled = false; this.gun.matrixAutoUpdate = false; this.g.add(this.b, this.gun); scene.add(this.g); GFX.robots.add(this);
     this.Q = Array.from({ length: NB }, Q1); this.P = Array.from({ length: NB }, () => V()); this.G = { q: Q1(), p: V() };
     Object.assign(this, { far: 0, ph: 0, u: 0, t: Math.random() * 9, w: 0, fire: 0, shot: 9, hurt: 0, dmg: 0, cl: 0, mv: 0, air: 0, land: 0, back: 0, hip: 0, dir: 0, of: 0, os: 0, px: 0, pz: 0, pw: 0, tx: 0, tz: 0, tw: 0, low: 0, hy: null, drop: 0, thud: 0 });
@@ -126,17 +123,17 @@ class Robot {
 
   pose(x, y, z, yaw, pitch, vx, vz, ground, w, dt, reload) {
     const { Q, P, G } = this, R = D.bind, q = (a, b, k) => a + (b - a) * (1 - Math.exp(-dt * k)), cy = Math.cos(yaw), sy = Math.sin(yaw), sp = Math.hypot(vx, vz), f = -sy * vx - cy * vz, s = cy * vx - sy * vz, d2 = U.uCam.value.distanceToSquared(this.g.position); this.t += dt; this.far = d2 < (GAME.touch ? 36 : 120) ? GAME.touch ? 1 : 0 : d2 < 560 ? 1 : 2; this.detail(this.far); this.g.position.set(x, y, z); this.g.rotation.set(0, yaw, 0, 'YXZ');
-    const was = this.air; this.air = q(this.air, ground ? 0 : 1, 12); if (ground && was > .6) this.land = 1; this.land = q(this.land, 0, 5); this.hurt = Math.max(0, this.hurt - dt * 7); this.dmg = Math.max(0, this.dmg - dt * .03); if (this.fire >= 1) this.shot = 0; this.shot += dt; this.fire = Math.max(0, this.fire - dt * 8); this.mv = q(this.mv, sp > .35 ? 1 : 0, 10); const mv = this.mv;
+    { const D = this.m.uniforms.uDrag.value, k = 1 - Math.exp(-dt * 5); D.x += (-vx * .060 - D.x) * k; D.z += (-vz * .060 - D.z) * k; D.y += (sp * .022 - D.y) * k; } const was = this.air; this.air = q(this.air, ground ? 0 : 1, 12); if (ground && was > .6) this.land = 1; this.land = q(this.land, 0, 5); this.hurt = Math.max(0, this.hurt - dt * 7); this.dmg = Math.max(0, this.dmg - dt * .03); if (this.fire >= 1) this.shot = 0; this.shot += dt; this.fire = Math.max(0, this.fire - dt * 8); this.mv = q(this.mv, sp > .35 ? 1 : 0, 10); const mv = this.mv;
     // weight: the trunk leans into a start, pitches over on a stop and swings back from a hit
     const af = dt > 0 ? clamp((f - this.of) / dt, -40, 40) : 0, as = dt > 0 ? clamp((s - this.os) / dt, -40, 40) : 0; this.of = f; this.os = s; this.px += (-af * .05 - this.tx * 110 - this.px * 13) * dt; this.pz += (-as * .045 - this.tz * 110 - this.pz * 13) * dt; this.pw += (-this.tw * 100 - this.pw * 12) * dt; this.tx = clamp(this.tx + this.px * dt, -.45, .45); this.tz = clamp(this.tz + this.pz * dt, -.35, .35); this.tw = clamp(this.tw + this.pw * dt, -.5, .5);
     // hips turn towards the way it goes, as far as a waist allows; the legs swing along the rest
     const way = Math.atan2(-s, f); if (sp > .35) { this.back = Math.abs(way) > (this.back ? 1.5 : 1.95) ? 1 : 0; } if (this.hy === null) this.hy = yaw;
     const go = this.back ? wrap(way - Math.PI) : way; if (sp > .35) { this.hip += wrap(clamp(go * .85, -1.15, .85) - this.hip) * (1 - Math.exp(-dt * 10)); this.dir += wrap(go - this.dir) * (1 - Math.exp(-dt * 14)); this.hy = yaw + this.hip * .3; } else { const e = wrap(yaw - this.hy); if (Math.abs(e) > .62) this.turn = 1; if (this.turn) { this.hy += e * (1 - Math.exp(-dt * 7)); if (Math.abs(e) < .06) this.turn = 0; } this.hip = q(this.hip, clamp(wrap(this.hy - yaw) * .7 - .30, -.9, .7), 7); this.dir = this.hip; }
     // recorded steps, all counted from the moment the left foot lands
-    const a = clamp((sp - 1.5) / 1.57, 0, 1), b = clamp((sp - 3.07) / 2.77, 0, 1), C = D.clips, W = [1 - a, a * (1 - b), b], bk = this.back, stride = (W[0] * (bk ? C.back.s : C.walk.s) + W[1] * C.jog.s + W[2] * C.run.s) * (1 + .12 * sm(6, 9, sp)); this.u += dt * sp / stride; const u = this.u; this.ph = u * TAU; begin(); if (bk) { mix('back', u, W[0]); mix('jog', .5 - u, W[1]); mix('run', .5 - u, W[2]); } else { mix('walk', u, W[0]); mix('jog', u, W[1]); mix('run', u, W[2]); } end(); forward();
+    const a = clamp((sp - 1.5) / 1.57, 0, 1), b = clamp((sp - 3.07) / 2.77, 0, 1), C = D.clips, W = [1 - a, a * (1 - b), b], bk = this.back, stride = (W[0] * (bk ? C.back.s : C.walk.s) + W[1] * C.jog.s + W[2] * C.run.s) * (1 + .12 * sm(6, 9, sp)); this.u += dt * sp / stride; let u = this.u; this.ph = u * TAU; if (this.droid) { const k = u * 6, i = Math.floor(k); u = (i + sm(.22, .82, k - i)) / 6; } // machines move from pose to pose begin(); if (bk) { mix('back', u, W[0]); mix('jog', .5 - u, W[1]); mix('run', .5 - u, W[2]); } else { mix('walk', u, W[0]); mix('jog', u, W[1]); mix('run', u, W[2]); } end(); forward();
     const main = W[2] > .5 ? 'run' : W[1] > .5 ? 'jog' : bk ? 'back' : 'walk', mu = bk && main !== 'back' ? .5 - u : u;
     // ---- hips
-    const crouch = .060 + .10 * this.land + this.drop, bob = Math.sin(this.t * 1.7) * .004; qe(qa, 0, this.hip, 0); qm(qd, qa, FQ[0]); qe(qf, -.10, this.hip, 0); ql(Q[0], qf, qd, mv); set(va, SP); va[1] = 0; qr(vb, qa, va); P[0][0] = vb[0] * mv + .012 * (1 - mv); P[0][1] = R[0][1] + SP[1] * mv - crouch * (1 - mv * .55) + bob * (1 - mv) - .10 * this.air; P[0][2] = vb[2] * mv;
+    const crouch = .060 + .10 * this.land + this.drop, bob = this.droid ? 0 : Math.sin(this.t * 1.7) * .004; qe(qa, 0, this.hip, 0); qm(qd, qa, FQ[0]); qe(qf, -.10, this.hip, 0); ql(Q[0], qf, qd, mv); set(va, SP); va[1] = 0; qr(vb, qa, va); P[0][0] = vb[0] * mv + .012 * (1 - mv); P[0][1] = R[0][1] + SP[1] * mv - crouch * (1 - mv * .55) + bob * (1 - mv) - .10 * this.air; P[0][2] = vb[2] * mv;
     // ---- feet: where the recording wants them, then held where they stand
     const res = wrap(this.dir - this.hip), cw = Math.cos(this.dir), sw = Math.sin(this.dir), ch = Math.cos(this.hip), sh = Math.sin(this.hip), gx = (X, Z) => x + X * cy + Z * sy, gz = (X, Z) => z - X * sy + Z * cy, lx = (X, Z) => (X - x) * cy - (Z - z) * sy, lz = (X, Z) => (X - x) * sy + (Z - z) * cy; let need = 0;
     for (let i = 0; i < 2; i++) {
@@ -153,21 +150,27 @@ class Robot {
     for (let i = 0; i < 2; i++) { const F = this.ft[i], j = i ? 18 : 14, k = this.dir * .4 + this.hip * .6, m = Math.min(1, mv * (1 - this.air)); sub(va, R[j], R[0]); add(P[j], P[0], qr(vb, Q[0], va)); set(vd, [F.X, F.Y, F.Z]); // knees point the way the recording bends them
       const kn = FP[j + 1], hp = FP[j], an = FP[j + 2]; ve[0] = kn[0] - (hp[0] + an[0]) / 2; ve[1] = 0; ve[2] = kn[2] - (hp[2] + an[2]) / 2 - .06; const c = Math.cos(k), n = Math.sin(k); vf[0] = (ve[0] * c + ve[2] * n) * m - Math.sin(F.A) * .2 * (1 - m); vf[1] = 0; vf[2] = (-ve[0] * n + ve[2] * c) * m - Math.cos(F.A) * .2 * (1 - m); limb(this, i ? 'thighR' : 'thighL', vd, vf);
       qe(qa, 0, F.A, 0); set(qd, Q1()); if (mv > .02) ql(qd, qd, FQ[j + 2], mv); if (!mv && F.y > 0) qe(qd, -F.y * 5, 0, 0); if (this.air > .02) { qe(qf, -.55, 0, 0); ql(qd, qd, qf, this.air); } qm(Q[j + 2], qa, qd); set(P[j + 2], vd); qm(Q[j + 3], Q[j + 2], SQ[j + 3]); if (mv < .98) ql(Q[j + 3], Q[j + 2], Q[j + 3], mv); sub(va, R[j + 3], R[j + 2]); add(P[j + 3], P[j + 2], qr(vb, Q[j + 2], va)); }
-    this.trunk(pitch, sp, f, main, mu, w, dt, reload); this.show(w, x, y, z);
+    if (this.droid) pitch = this.servo(yaw, pitch, dt); this.trunk(pitch, sp, f, main, mu, w, dt, reload); this.show(w, x, y, z);
+  }
+  // a machine turns its trunk with motors: it waits, turns at full speed and stops dead. The head looks around in jerks
+  servo(yaw, pitch, dt) {
+    const S = this.sv ||= { y: yaw, p: pitch, my: 0, mp: 0, h: 0, ht: 0, n: 0, k: 0 }, go = (v, t, on, a, r) => { const e = wrap(t - v), m = on ? Math.abs(e) > .012 : Math.abs(e) > a; return [m ? v + clamp(e, -r * dt, r * dt) : v, m ? 1 : 0]; };
+    [S.y, S.my] = go(S.y, yaw, S.my, .09, 7); [S.p, S.mp] = go(S.p, pitch, S.mp, .05, 5); const o = wrap(S.y - yaw); if (Math.abs(o) > .28) S.y = yaw + Math.sign(o) * .28; if (Math.abs(S.p - pitch) > .2) S.p = pitch + Math.sign(S.p - pitch) * .2; if (S.was && !S.my) S.k = 1; S.was = S.my; S.k = Math.max(0, S.k - dt * 9);
+    S.n -= dt; if (S.n < 0) { S.n = .5 + Math.random() * 1.8; S.ht = this.shot > 1.5 && this.mv < .5 ? (Math.random() * 2 - 1) * .75 : 0; } if (this.shot < .3) S.ht = 0; S.h += clamp(S.ht - S.h, -9 * dt, 9 * dt); this.sy = wrap(S.y - yaw) + Math.sin(this.t * 70) * .010 * S.k; return S.p;
   }
   // spine, head, weapon and arms
   trunk(pitch, sp, f, main, mu, w, dt, reload) {
     const { Q, P, G } = this, R = D.bind, mv = this.mv, q = (a, b, k) => a + (b - a) * (1 - Math.exp(-dt * k)); this.low = q(this.low, sp > 5 && !this.back && this.shot > 1.1 && !reload && Math.abs(this.hip) < .6 ? 1 : reload ? .45 : 0, reload ? 7 : this.shot < .5 ? 22 : 6); const lo = this.low, kick = this.fire;
     // chest: bladed to the target, leaning over the weapon, with what is left of the recorded swing
-    const blade = -.62 * (1 - lo * .75) + this.hip * .22 * lo, lean = .13 + .055 * mv + clamp(f, 0, 8) * .018 + sm(4.5, 7.5, f) * .13; qe(qa, -lean + pitch * .55 + this.tx + kick * .035 - this.land * .18, blade + this.tw * .6, this.tz * .7); if (mv > .02) { set(qd, SQ[1]); qm(qd, qd, SQ[2]); qm(qd, qd, SQ[3]); qm(qd, qd, mid(main)); ql(qd, Q1(), qd, .75 * mv); qe(qf, 0, this.hip, 0); qm(qd, qf, qd); qc(qf, qf); qm(qd, qd, qf); qm(qa, qd, qa); }
-    { const br = Math.sin(this.t * 1.7) * .008 * (1 - mv); qe(qf, br, 0, 0); qm(qa, qa, qf); }
+    const hd = this.droid ? this.sv.h : 0, ty = this.droid ? this.sy : 0, blade = ty - .62 * (1 - lo * .75) + this.hip * .22 * lo, lean = .13 + .055 * mv + clamp(f, 0, 8) * .018 + sm(4.5, 7.5, f) * .13; qe(qa, -lean + pitch * .55 + this.tx + kick * .035 - this.land * .18, blade + this.tw * .6, this.tz * .7); if (mv > .02) { set(qd, SQ[1]); qm(qd, qd, SQ[2]); qm(qd, qd, SQ[3]); qm(qd, qd, mid(main)); ql(qd, Q1(), qd, (this.droid ? .30 : .75) * mv); qe(qf, 0, this.hip, 0); qm(qd, qf, qd); qc(qf, qf); qm(qd, qd, qf); qm(qa, qd, qa); }
+    { const br = this.droid ? 0 : Math.sin(this.t * 1.7) * .008 * (1 - mv); qe(qf, br, 0, 0); qm(qa, qa, qf); }
     ql(Q[1], Q[0], qa, .28); ql(Q[2], Q[0], qa, .62); set(Q[3], qa); for (const i of [1, 2, 3]) { const p = i - 1; sub(va, R[i], R[p]); add(P[i], P[p], qr(vb, Q[p], va)); }
     // head: on the target, cheek down to the stock
-    qe(qd, pitch * .92 - .05 + this.tx * .4, this.tw * .3 + lo * this.hip * .15, -.16 * (1 - lo)); set(Q[5], qd); ql(Q[4], Q[3], qd, .5); for (const i of [4, 5]) { const p = i - 1; sub(va, R[i], R[p]); add(P[i], P[p], qr(vb, Q[p], va)); }
+    qe(qd, pitch * .92 - .05 + this.tx * .4, this.tw * .3 + lo * this.hip * .15 + ty + hd, (this.droid ? -.05 : -.16) * (1 - lo)); set(Q[5], qd); ql(Q[4], Q[3], qd, .5); for (const i of [4, 5]) { const p = i - 1; sub(va, R[i], R[p]); add(P[i], P[p], qr(vb, Q[p], va)); }
     // shoulders: the right one comes up behind the stock, the left one reaches forward
     qe(qd, 0, .10, .10); qm(Q[10], Q[3], qd); qe(qd, 0, -.26 * (1 - lo * .5), -.02); qm(Q[6], Q[3], qd); for (const [c, u] of [[6, 7], [10, 11]]) { sub(va, R[c], R[3]); add(P[c], P[3], qr(vb, Q[3], va)); sub(va, R[u], R[c]); add(P[u], P[c], qr(vb, Q[c], va)); }
     // weapon: in the shoulder and on the target, or held low across the body on the run
-    const bt = BUTT[w]; qe(G.q, pitch + kick * .055 + this.tx * .35 + (reload ? .22 : 0), this.tw * .4, reload ? .30 : 0); set(va, [-.050, .030, -.085]); qr(vb, Q[3], va); add(vd, P[11], vb); set(va, bt); va[2] -= kick * .045; qr(vb, G.q, va); sub(G.p, vd, vb);
+    const bt = BUTT[w]; qe(G.q, pitch + kick * .055 + this.tx * .35 + (reload ? .22 : 0), this.tw * .4 + ty, reload ? .30 : 0); set(va, [-.050, .030, -.085]); qr(vb, Q[3], va); add(vd, P[11], vb); set(va, bt); va[2] -= kick * .045; qr(vb, G.q, va); sub(G.p, vd, vb);
     if (lo > .01 && !reload) { const sw = Math.sin(this.u * TAU) * .05 * mv; qe(qd, -.62 + sw * .5, .95, .35); qm(qd, Q[3], qd); set(va, [.115, -.235 + sw * .3, -.265]); add(ve, P[3], qr(vb, Q[3], va)); ql(G.q, G.q, qd, lo); for (let i = 0; i < 3; i++) G.p[i] += (ve[i] - G.p[i]) * lo; }
     this.hand('R', GR, [0, -.070, .024], [.62, -.72, .30]); const h = HOLD[w], rl = reload ? .5 + .5 * Math.sin(this.t * 7.5) : 0; this.hand('L', w === 3 ? GV : GL, [h[0] - rl * .02, h[1] - .012 - rl * .13, h[2] + rl * .22], [-.50, -.85, .10], 1);
   }
@@ -214,7 +217,7 @@ Robot.prototype.fall = function (dx, dz, blast) {
 Robot.prototype.wreck = function (dt, floor, t) {
   const { P, Q, X, Y, G } = this, R = D.bind, h = 1 / 120, u = this.m.uniforms; u.uDead.value = t < .15 ? 0 : t < 1.1 ? Math.random() < t ? 1 : .2 : 1; if (t > 5.8) this.veil(Math.min(1, (t - 5.8) / 1.1)); if (t > 7.1) return false; if (this.rest > .6) return true;
   this.acc = Math.min(.1, this.acc + dt); let fast = 0;
-  while (this.acc >= h) { this.acc -= h; const hold = .55 * Math.exp(-t / .16);
+  while (this.acc >= h) { this.acc -= h; const hold = this.droid ? t < .22 ? .9 : .6 * Math.exp(-(t - .22) / .30) : .55 * Math.exp(-t / .16); // a machine locks up first, then tips over stiffly
     for (let i = 0; i < X.length; i++) { const p = X[i], o = Y[i]; for (let k = 0; k < 3; k++) { const v = (p[k] - o[k]) * .9985; o[k] = p[k]; p[k] += v - (k === 1 ? 9.81 * h * h : 0); fast = Math.max(fast, Math.abs(v)); } }
     for (let n = 0; n < 9; n++) { if (n < 3) for (const [a, b, d] of this.H) pull(X[a], X[b], d, d, hold); for (const [a, b, lo, hi] of this.L) pull(X[a], X[b], lo, hi, 1); for (const [a, b, d] of APART) pull(X[a], X[b], d, 99, .7);
       half(m1, X[0], X[1]); half(m2, X[2], X[3]); sub(m3, X[1], X[0]); sub(m4, m2, m1); cross(m5, m4, m3); nrm(m5); // forward out of the belly: knees only bend that way, elbows only the other
@@ -228,7 +231,7 @@ Robot.prototype.wreck = function (dt, floor, t) {
     if (i < 2) { qm(Q[e], Q[L.b], W[i]); this.twists(i ? 'R' : 'L'); } else { qm(Q[e], F[i + 1], O[i + 1]); qm(Q[e + 1], Q[e], W[i + 2]); sub(va, R[e + 1], R[e]); add(P[e + 1], P[e], qr(vb, Q[e], va)); } }
   sub(m1, X[16], X[17]); half(m2, X[16], X[17]); sub(m2, m2, X[18]); cross(m3, m2, m1); nrm(m3); frame(G.q, m3, m2); add(G.p, X[18], qr(vb, G.q, [0, .11, 0])); this.show(this.w, this.g.position.x, this.g.position.y + floor, this.g.position.z); u.uFeet.value = -99; return true;
 };
-GFX.Robot = Robot; GFX.WARM = [0, 2, 4];
+GFX.Robot = Robot; GFX.WARM = [0, 2, 4, 1]; GFX.LOOKS = KIT.map(k => k.map(l => l.map(q => q[0])));
 // A look is one number: bit 0 human or droid, then three bits each for outfit, head, armour, arms, back
 GFX.lookOf = id => (id * 5 % OUTFIT.length) << 1 | (id * 7 % 6) << 4;
 }
