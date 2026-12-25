@@ -57,7 +57,7 @@ const bones = () => { const A = mats.uniforms.uB.value, { Q, P } = body; for (le
 
 // group: what the weapon and the arms hang on; vm: the weapon's material; o: { look, rel: seconds into a reload or -1, shot: seconds since the last shot, kick, t }
 GFX.gunPose = (group, vm, w, o) => {
-  if (!mesh) setup(group, vm); if (skin !== o.look) { skin = o.look; mesh.geometry = armGeo(o.look); F.wears(o.look).o.d.forEach((d, i) => mats.uniforms.uDye.value[i].set(...d)); }
+  if (!mesh) setup(group, vm); if (skin !== o.look) { skin = o.look; mesh.geometry = armGeo(o.look); F.wears(o.look).o.d.forEach((d, i) => mats.uniforms.uDye.value[i].set(...d)); mats.uniforms.uTint.value.set(...GFX.COLORS[o.col % 8]); }
   const P = vm.uniforms.uP.value; for (let i = 0; i < 8; i++) P[i].identity(); P[6].makeScale(0, 0, 0); const R = RELOAD[w], s = o.rel, on = s >= 0, C = CYCLE[w], k = Math.min(1, o.kick), h = HOLD(w), g = [0, -.070, .024];
   // the hands
   if (on) reach(R.L(h), s, HL); else { HL.p.splice(0, 3, ...h); HL.q.splice(0, 4, ...G[w === 3 ? 'V' : 'L']); }
