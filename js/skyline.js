@@ -11,18 +11,20 @@ vec3 haze(vec3 c, vec3 e, vec3 w){ vec3 d=w-uCam; float l=length(d); d/=l; float
 // how much of a bar from a to b, repeating every 1, falls into a stretch w wide around x: a pattern that never flickers
 float cov(float x, float a, float b, float w){ vec2 q=x+vec2(-.5,.5)*w; vec2 F=floor(q)*(b-a)+clamp(fract(q)-a,0.,b-a); return clamp((F.y-F.x)/w,0.,1.); }
 `;
-// kind 0 flats, 1 offices, 2 hotel, 3 works, 4 bare wall, 5 picture wall, 6 light, 7 beacon. aK: kind, seed, top, width
+// kind 0 flats, 1 offices, 2 hotel, 3 works, 4 bare wall, 5 picture wall, 6 light, 7 beacon, 8 to 10 the photographed facades of the streets. aK: kind, seed, top, width
 GFX.mk('tower', `attribute vec2 aU; attribute vec4 aK; attribute vec3 aC; varying vec3 vW,vN; varying vec2 vU; flat varying vec4 vK; flat varying vec3 vC; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normal; vU=aU; vK=aK; vC=aC; gl_Position=projectionMatrix*viewMatrix*w; }`,
 `precision highp sampler2DArray; varying vec3 vW,vN; varying vec2 vU; flat varying vec4 vK; flat varying vec3 vC; uniform sampler2DArray uTexA; uniform sampler2D uSign;` + HAZE + `
 void main(){ int st=int(vK.x+.5); float sd=vK.y,l=length(vW-uCam); vec3 n=normalize(vN),c,e=vec3(0.);
- if(st>5){ float b=st==7?.15+.85*smoothstep(.55,.75,sin(uTime*1.9+sd*9.)):1.; gl_FragColor=vec4(haze(vec3(0.),vC*b,vW),1.); return; }
+ if(st==6||st==7){ float b=st==7?.15+.85*smoothstep(.55,.75,sin(uTime*1.9+sd*9.)):1.; gl_FragColor=vec4(haze(vec3(0.),vC*b,vW),1.); return; }
  float low=exp(-max(0.,vW.y-(uMist>.5?-24.:0.))/34.); // the streets light the towers from below
- vec3 amb=uSky[0]*(.85+.30*n.x)+uSky[1]*1.5+(uSky[2]*(.5-.5*n.z)+uSky[3]*(.5+.5*n.x))*1.1+(uSky[0]*2.4+vC*.030)*low; if(uSun.w>.5) amb+=uSunC*.16*max(0.,dot(n,uSun.xyz));
- vec3 base=mix(vec3(.17,.185,.20),vec3(.25,.23,.20),h21(vec2(sd,3.)));
+ vec3 amb=uSky[0]*(.85+.30*n.x)+uSky[1]*1.5+(uSky[2]*(.5-.5*n.z)+uSky[3]*(.5+.5*n.x))*1.1+(uSky[0]*(uMist>.5?1.3:2.2)+vC*.026)*low; if(uSun.w>.5) amb+=uSunC*.16*max(0.,dot(n,uSun.xyz));
+ vec3 base=mix(vec3(.105,.116,.125),vec3(.175,.160,.138),h21(vec2(sd,3.)));
  if(st==5){ // a wall of light: slow colours, bars and big letters, made of dots
   vec2 p=vU/vec2(vK.w,vK.z); float t=uTime*.05+sd; vec2 w=max(fwidth(vU*1.4),vec2(.002)); float dots=cov(vU.x*1.4,.12,.88,w.x)*cov(vU.y*1.4,.12,.88,w.y);
   float a=vn(vec2(p.x*2.+t,p.y*3.-t*1.7)),b=smoothstep(.35,.75,vn(vec2(p.x*5.-t*2.,p.y*1.3+t))); vec3 q=mix(vC,vC.brg*.7+.2,a)*(.18+.8*b); float s=floor(uTime/9.+sd); vec2 cell=vec2(mod(floor(h21(vec2(s,sd))*16.),4.),floor(h21(vec2(sd,s+4.))*4.)); vec2 g=vec2((p.x-.08)/.84,(p.y-.30)/(.84*vK.w/vK.z)); if(g.x>0.&&g.x<1.&&g.y>0.&&g.y<1.){ float k=texture2D(uSign,vec2((cell.x+4.*step(.5,h21(vec2(sd+2.,s)))+g.x)*.125,1.-(cell.y+1.-g.y)*.25)).r; q=mix(q*.35,vec3(1.)*max(vC.r,max(vC.g,vC.b)),smoothstep(.40,.62,k)); } q*=.75+.25*step(.12,fract(p.y*9.-t*4.+a)); gl_FragColor=vec4(haze(vec3(.004),q*dots*.85,vW),1.); return; }
- if(n.y>.5) c=base*.5*amb;
+ if(n.y>.5) c=base*.6*amb;
+ else if(st>7){ float m=st==8?2.:st==9?3.:10.; vec2 uv=vU/12.,wc=st==8?vec2(6.,4.):st==9?vec2(4.,5.):vec2(3.,3.),id=floor(uv*wc),q=fract(uv*wc); vec4 A=texture(uTexA,vec3(uv,m)); float on=step(h21(id+sd*17.3),.20+.20*h21(vec2(floor(id.x/3.),sd))),hue=h21(id*1.7+sd); vec3 lc=mix(vC,WARMC,step(.50,hue)); lc=mix(lc,vec3(.85,.95,1.),step(hue,.20));
+  float streak=vn(vec2(vU.x*1.1+sd*9.,vU.y*.05))*.6+vn(vec2(vU.x*3.7,vU.y*.13+sd))*.4,room=mix(.35,1.,q.y)*(.7+.5*vn(q*vec2(3.,5.)+id*9.)); float cur=step(.55,h21(id+sd+9.)),part=mix(1.,smoothstep(.02,-.02,abs(q.x-.5)-.12-.3*h21(id+3.))*.85+.15,cur); c=A.rgb*2.*base*1.9*(.5+.8*streak)*amb*(1.-A.a*.7)+A.a*(1.-on)*(uSky[0]*.30+vec3(.004)); e=lc*on*A.a*room*part*(.25+.75*h21(id+sd+5.))*.85; }
  else {
   vec2 cw=st==0?vec2(3.1,2.9):st==1?vec2(1.7,3.9):st==2?vec2(2.6,3.3):vec2(4.4,4.6); vec4 r=st==0?vec4(.20,.74,.30,.82):st==1?vec4(.07,.93,.26,.90):st==2?vec4(.26,.74,.22,.86):vec4(.12,.88,.42,.70); if(st==4) r=vec4(0.);
   vec2 g=vU/cw,w=max(fwidth(g),vec2(.004)),id=floor(g); float blur=smoothstep(.5,1.5,max(w.x,w.y)),m=st==4?0.:cov(g.x,r.x,r.y,w.x)*cov(g.y,r.z,r.w,w.y);
@@ -32,12 +34,12 @@ void main(){ int st=int(vK.x+.5); float sd=vK.y,l=length(vW-uCam); vec3 n=normal
   e=lc*on*m*(1.-mech)*(.30+.95*h21(id+sd+5.))*mix(.70+.45*smoothstep(r.z,r.w,f.y),1.,blur)*(st==1?.62:.85);
   float streak=vn(vec2(vU.x*1.1+sd*9.,vU.y*.05))*.6+vn(vec2(vU.x*3.7,vU.y*.13+sd))*.4,grime=.55+.75*streak; // rain has run down these walls for years
   if(l<150.){ vec3 A=texture(uTexA,vec3(vU/9.,0.)).rgb*2.; grime*=mix(1.,dot(A,vec3(.33))*2.3,smoothstep(150.,90.,l)); }
-  float slabs=cov(g.y,.0,.12,w.y); base*=grime*(1.+.35*slabs)*(1.-.35*bay)*(1.-.45*mech); base=mix(base,vec3(.020,.026,.032),m*.85);
+  float slabs=cov(g.y,.0,.12,w.y); base*=grime*(1.+.18*slabs)*(1.-.20*bay)*(1.-.45*mech); base=mix(base,vec3(.020,.026,.032),m*.85);
   c=base*amb; if(st!=4) c+=m*(1.-on)*(uSky[0]*.22+vC*.010); // dark panes still mirror the sky
   e+=mech*vC*.10*cov(g.y/19.+sd*.37,.022,.036,w.y/19.);
  }
  gl_FragColor=vec4(haze(c,e,vW),1.);
-}`.replace('WARMC', 'vec3(1.,.70,.40)'));
+}`.replaceAll('WARMC', 'vec3(1.,.70,.40)'));
 
 // elevated road. aU: metres across from the middle, metres along. aK: part (0 top, 1 side, 2 underside, 3 pillar), half width, seed, -
 GFX.mk('way', `attribute vec2 aU; attribute vec4 aK; varying vec3 vW,vN; varying vec2 vU; flat varying vec4 vK; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=vec3(w.x,w.y*uFlip,w.z); vN=normal; vU=aU; vK=aK; gl_Position=projectionMatrix*viewMatrix*w; }`,
@@ -94,7 +96,7 @@ const ring = (r, n, q = 1) => Array.from({ length: n }, (_, i) => { const a = -M
 
 // one tower. y0 is the ground it stands on, h the height of its main roof above zero
 const tower = (F, R, x, z, w, d, y0, h, a, dist, o = {}) => {
-  const seed = R(1, 90), t = o.type ?? (R() * 7 | 0), H = h - y0, put = (P, b, c, kind, col, q = {}) => F.prism(spin(P, x, z, a), b, c, kind, seed, col, q.top ? { ...q, top: spin(q.top, x, z, a) } : q), pick = R(), lc = o.col || (pick < .40 ? CYAN : pick < .62 ? TEAL : pick < .80 ? ICE : pick < .90 ? WARM : pick < .97 ? GREEN : PINK), kind = o.kind ?? (R() < .42 ? 0 : R() < .55 ? 1 : R() < .6 ? 2 : 3), lw = Math.max(.28, dist * .0030);
+  const seed = R(1, 90), t = o.type ?? (R() * 7 | 0), H = h - y0, put = (P, b, c, kind, col, q = {}) => F.prism(spin(P, x, z, a), b, c, kind, seed, col, q.top ? { ...q, top: spin(q.top, x, z, a) } : q), pick = R(), lc = o.col || (pick < .40 ? CYAN : pick < .62 ? TEAL : pick < .80 ? ICE : pick < .90 ? WARM : pick < .97 ? GREEN : PINK), kind = o.kind ?? (dist < 100 && R() < .8 ? 8 + (R() * 3 | 0) : R() < .42 ? 0 : R() < .55 ? 1 : R() < .6 ? 2 : 3), lw = Math.max(.28, dist * .0030);
   const line = (u, v, b, c, col, k = 1.1) => put(rect(lw, lw, u, v), b, c, 6, col.map(q => q * k), { roof: 0 });
   let top = h;
   if (t === 0) { put(rect(w, d), y0, h, kind, lc); put(rect(w * .30, d * 1.08, w * .12), y0, h + 5, 4, lc); put(rect(w * .5, d * .5, -w * .15), h, h + 3.4, 4, lc); top = h + 5; }
@@ -103,7 +105,7 @@ const tower = (F, R, x, z, w, d, y0, h, a, dist, o = {}) => {
   else if (t === 3) { const P = ring(Math.min(w, d) * .54, dist < 120 ? 16 : 10); put(P, y0, h, kind || 1, lc, { round: 1 }); put(ring(Math.min(w, d) * .62, dist < 120 ? 16 : 10), h - 6, h - 2.5, 4, lc, { round: 1 }); put(ring(Math.min(w, d) * .30, 8), h, h + 6, 4, lc, { round: 1 }); top = h + 6; }
   else if (t === 4) { put(cut(w, d, Math.min(w, d) * .22), y0, h, kind, lc); put(cut(w * .7, d * .7, Math.min(w, d) * .15), h, h + 5, 4, lc); for (const [u, v] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) if (R() < .75) line(u * w * .40, v * d * .40, y0 + H * .35, h, lc, .8); top = h + 5; }
   else if (t === 5) { const P = rect(w, d), T = P.map(([u, v]) => [u * .78, v]); put(P, y0, h, kind, lc, { top: T }); put(rect(w * .5, d * .8), h, h + H * .08, 4, lc, { top: rect(w * .10, d * .8, w * .16) }); top = h + H * .08; }
-  else { put(cross(w, d, w * .40, d * .40), y0, h, 0, lc); put(rect(w * .34, d * .34), h, h + 5.5, 4, lc); top = h + 5.5; }
+  else { put(cross(w, d, w * .40, d * .40), y0, h, kind > 7 ? kind : 0, lc); put(rect(w * .34, d * .34), h, h + 5.5, 4, lc); top = h + 5.5; }
   if (R() < .5) { const m = R(6, 22); put(rect(lw * .8, lw * .8, w * R(-.2, .2)), top, top + m, 4, lc); top += m; }
   if (h > 38 && (dist < 260 || R() < .5)) put(rect(lw * 2.6, lw * 2.6), top, top + lw * 2.6, 7, RED.map(q => q * 3));
   if (o.crown || R() < .18) { const c = R() < .25 ? PINK : lc; for (const s of [-1, 1]) { put(rect(w * 1.02, lw * 1.2, 0, s * d * .51), h - lw * 1.6, h, 6, c.map(q => q * 1.1)); put(rect(lw * 1.2, d * 1.02, s * w * .51), h - lw * 1.6, h, 6, c.map(q => q * 1.1)); } }
@@ -112,29 +114,35 @@ const tower = (F, R, x, z, w, d, y0, h, a, dist, o = {}) => {
 };
 
 // a road deck on pillars along [x, y, z] points
-const way = (F, pts, hw, seed, { pillars = 26, y0 = 0, skip = () => 0 } = {}) => {
-  const C = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'centripetal'), L = C.getLength(), n = Math.ceil(L / 7), S = []; for (let i = 0; i <= n; i++) { const p = C.getPointAt(i / n), t = C.getTangentAt(i / n), l = Math.hypot(t.x, t.z); S.push([p, -t.z / l, t.x / l, i / n * L]); }
+const way = (F, pts, hw, seed, { pillars = 26, y0 = 0, loop = false, lamps } = {}) => {
+  const C = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), loop, 'centripetal'), L = C.getLength(), n = Math.ceil(L / 7), S = []; for (let i = 0; i <= n; i++) { const p = C.getPointAt(i / n), t = C.getTangentAt(i / n), l = Math.hypot(t.x, t.z); S.push([p, -t.z / l, t.x / l, i / n * L]); }
   const at = (q, u, y) => [q[0].x + q[1] * u, q[0].y + y, q[0].z + q[2] * u];
   for (let i = 0; i < n; i++) { const a = S[i], b = S[i + 1], N = (s, y) => [[a[1] * s, y, a[2] * s], [b[1] * s, y, b[2] * s]]; const strip = (u0, y0, u1, y1, na, nb, part, U0, U1) => F.quad([at(a, u0, y0), at(a, u1, y1), at(b, u1, y1), at(b, u0, y0)], [na, na, nb, nb], [[U0, a[3]], [U1, a[3]], [U1, b[3]], [U0, b[3]]], [part, hw, seed, 0]), up = [0, 1, 0], dn = [0, -1, 0], [ar, br] = N(1, 0), [al, bl] = N(-1, 0);
     strip(-hw, 0, hw, 0, up, up, 0, -hw, hw); strip(hw * .45, -1.7, -hw * .45, -1.7, dn, dn, 2, hw * .45, -hw * .45);
     strip(hw + .3, .9, hw + .3, -.5, ar, br, 1, 1.2, 0); strip(-hw - .3, -.5, -hw - .3, .9, al, bl, 1, 0, 1.2); strip(hw + .3, -.5, hw * .45, -1.7, [ar[0] * .4, -.9, ar[2] * .4], [br[0] * .4, -.9, br[2] * .4], 3, 1, 4); strip(-hw * .45, -1.7, -hw - .3, -.5, [al[0] * .4, -.9, al[2] * .4], [bl[0] * .4, -.9, bl[2] * .4], 3, 4, 1);
     strip(hw, .0, hw, .9, al, bl, 1, .3, 1.2); strip(-hw, .9, -hw, .0, ar, br, 1, 1.2, .3); strip(hw, .9, hw + .3, .9, up, up, 3, 0, .3); strip(-hw - .3, .9, -hw, .9, up, up, 3, 0, .3); }
-  if (pillars) for (let s = pillars / 2; s < L; s += pillars) { const p = C.getPointAt(s / L); if (skip(p.x, p.z)) continue; const P = spin(rect(2.2, 1.6), p.x, p.z, 0), m = P.length; P.forEach((A, i) => { const B = P[(i + 1) % m], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz), y1 = p.y - 1.6; F.quad([[B[0], y0, B[1]], [A[0], y0, A[1]], [A[0], y1, A[1]], [B[0], y1, B[1]]], [dz / l, 0, -dx / l], [[0, y0], [l, y0], [l, y1], [0, y1]], [3, hw, seed, 0]); }); }
+  if (pillars) for (let s = pillars / 2; s < L; s += pillars) { const p = C.getPointAt(s / L); const P = spin(rect(2.2, 1.6), p.x, p.z, 0), m = P.length; P.forEach((A, i) => { const B = P[(i + 1) % m], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz), y1 = p.y - 1.6; F.quad([[B[0], y0, B[1]], [A[0], y0, A[1]], [A[0], y1, A[1]], [B[0], y1, B[1]]], [dz / l, 0, -dx / l], [[0, y0], [l, y0], [l, y1], [0, y1]], [3, hw, seed, 0]); }); }
+  if (lamps) for (let s = 12, i = 0; s < L; s += 24, i++) { const p = C.getPointAt(s / L), t = C.getTangentAt(s / L), l = Math.hypot(t.x, t.z), k = i & 1 ? 1 : -1, x = p.x - t.z / l * (hw + .15) * k, z = p.z + t.x / l * (hw + .15) * k, a = Math.atan2(t.z, t.x), c = seed % 2 < 1 ? [1.9, 2.4, 2.6] : [2.6, 1.8, 1.0]; lamps.prism(spin(rect(.16, .16), x, z, a), p.y + .8, p.y + 7, 4, 1, c); lamps.prism(spin(rect(.5, 1.7), x + t.z / l * k * .8, z - t.x / l * k * .8, a), p.y + 6.9, p.y + 7.1, 6, 1, c); }
   return S.map(q => [q[0].x, q[0].z]);
 };
 
 // ---------- what stands around each map
 const PLAN = {
-  block: { y0: 0, keep: [50, 42], seed: 7, figure: [-2, 3, -76, 7.2, 0], clear: [[-.026, -1, 14, .12, 40, 190]], ways: [], rings: [[26, 74, 118, 44, 92], [40, 122, 190, 70, 165], [52, 200, 330, 110, 250], [22, 345, 520, 190, 360]] },
-  roofs: { y0: -46, keep: [58, 50], seed: 21, figure: [-11, -21, -86, 7.8, .12], clear: [[-.127, -.992, 15, .12, 60, 200]], ways: [], rings: [[14, 78, 112, 6, 60], [40, 118, 190, 22, 120], [52, 200, 330, 50, 190], [22, 345, 520, 110, 300]] }
+  block: { y0: 0, keep: [50, 42], seed: 7, figure: [-2, 3, -76, 7.2, 0], clear: [[-.026, -1, 14, .12, 40, 190]],
+    // a ring road around the district, seen above the lower houses
+    ways: [{ hw: 4.6, seed: 2, loop: true, at: [[-49.5, 22.4, -38.5], [-30, 20.8, -44.6], [-2, 20.2, -44.6], [25, 20.8, -43.4], [44, 22, -34.6], [50.4, 23.4, -20], [50.6, 24, 4], [50.4, 24, 26], [36, 23.6, 41.4], [12, 23, 43.6], [-14, 23.4, 43.8], [-38, 26.4, 42], [-50, 27, 30], [-51, 26.6, 8], [-51, 25, -16]] }, { hw: 5.2, seed: 5, at: [[-300, 40, -190], [-150, 34, -150], [-40, 32, -132], [70, 33, -140], [170, 36, -110], [320, 44, -120]] }],
+    rings: [[26, 74, 118, 44, 92], [40, 122, 190, 70, 165], [52, 200, 330, 110, 250], [22, 345, 520, 190, 360]] },
+  roofs: { y0: -46, keep: [58, 50], seed: 21, figure: [-11, -21, -86, 7.8, .12], clear: [[-.127, -.992, 15, .12, 60, 200]],
+    ways: [{ hw: 3.6, seed: 2, y0: -46, at: [[-230, -16, -90], [-110, -13.6, -44], [-64, -12.4, -29], [-46, -12, -29.4], [-24, -11.6, -30], [0, -11.6, -31.3], [24, -12, -30.2], [45, -12.4, -34.4], [72, -13, -35.4], [120, -14, -44], [260, -18, -80]] }, { hw: 3.2, seed: 3, y0: -46, at: [[-240, -18, 60], [-110, -15.4, 30], [-62, -14.4, 20.6], [-46, -14, 21], [-36, -13.8, 27.6], [-22, -13.6, 30.8], [2, -13.6, 31], [28, -13.8, 31], [44, -14, 37.5], [66, -14.4, 39], [120, -16, 52], [260, -20, 60]] }, { hw: 5, seed: 7, y0: -46, at: [[40, 0, -260], [70, 3, -150], [108, 5, -76], [112, 6, 0], [108, 5, 60], [70, 3, 130], [-10, 1, 170], [-140, 0, 240]] }],
+    rings: [[14, 78, 112, 6, 60], [40, 118, 190, 22, 120], [52, 200, 330, 50, 190], [22, 345, 520, 110, 300]] }
 };
 GFX.skyline = () => {
   const P = PLAN[MAP.key] || PLAN.block, R = rng(P.seed), F = new Far(), W = new Far(), out = [], lanes = [], T = [];
   const mesh = (g, m, o) => { const q = new THREE.Mesh(g, GFX.mat[m]); q.frustumCulled = false; q.renderOrder = o; out.push(q); return q; };
-  for (const w of P.ways) lanes.push(...way(W, w.at, w.hw || 5.4, w.seed || 1, w)); if (P.ways.length) mesh(W.geo(), 'way', 2);
+  for (const w of P.ways) lanes.push(...way(W, w.at, w.hw || 5.4, w.seed || 1, { ...w, lamps: F })); if (P.ways.length) mesh(W.geo(), 'way', 2);
   // the towers the map itself names keep their place: signs and masts are fixed to them
   const shut = (x, z, q) => P.clear?.some(c => { const t = x * c[0] + z * c[1]; return t > c[4] && t < c[5] && Math.abs(x * c[1] - z * c[0]) < c[2] + t * c[3] + q; });
-  for (const b of MAP.boxes) if (b.far && b.y1 - b.y0 > 5) { const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2; if (shut(x, z, 4)) continue; tower(F, R, x, z, b.x1 - b.x0, b.z1 - b.z0, b.y0, b.y1, 0, Math.hypot(x, z), { type: [0, 0, 4, 6, 0][R() * 5 | 0], kind: [0, 0, 1, 2][R() * 4 | 0], board: MAP.pit ? 0 : undefined }); T.push([x, z, Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2]); }
+  for (const b of MAP.boxes) if (b.far && b.y1 - b.y0 > 5) { const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2; if (shut(x, z, 4)) continue; tower(F, R, x, z, b.x1 - b.x0, b.z1 - b.z0, b.y0, b.y1, 0, Math.hypot(x, z), { type: [0, 0, 4, 6, 0][R() * 5 | 0], kind: R() < .8 ? 8 + (R() * 3 | 0) : 1, board: MAP.pit ? 0 : undefined }); T.push([x, z, Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2]); }
   for (const [n, r0, r1, h0, h1] of P.rings) for (let i = 0, tries = 0; i < n && tries < 900; tries++) {
     const a = R(Math.PI * 2), r = Math.sqrt(R(r0 * r0, r1 * r1)), x = Math.sin(a) * r, z = Math.cos(a) * r, big = r / 110, w = R(13, 22) * (.75 + .4 * big), d = R(12, 20) * (.75 + .4 * big), q = Math.hypot(w, d) / 2; if (Math.abs(x) < P.keep[0] + q && Math.abs(z) < P.keep[1] + q) continue; if (T.some(t => Math.hypot(t[0] - x, t[1] - z) < (t[2] + q) * .86)) continue; if (lanes.some(t => Math.hypot(t[0] - x, t[1] - z) < q + 6)) continue; if (shut(x, z, q)) continue;
     T.push([x, z, q]); i++; tower(F, R, x, z, w, d, P.y0, h0 + (h1 - h0) * Math.pow(R(), 1.5), R() < .6 ? 0 : R(-.8, .8), r); }
