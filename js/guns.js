@@ -9,6 +9,7 @@ const swap = (s, a, b) => { if (!s.includes(a)) console.warn('weapon shader: mis
 const shader = () => { let s = GFX.nearFS(GFX.FIG.FS); s = swap(s, 'uniform vec4 uEdge;', 'uniform vec4 uEdge; uniform float uLay,uHeat; uniform vec3 uGlow;'); s = swap(s, 'vec3 t=vec3(vT.xy,floor(vT.z+.5)); vec4 A=texture(uFA,t),M=texture(uFB,t);', 'vec3 t=vec3(vT.xy,7.); vec4 A=texture(uFA,vec3(t.xy,uLay)),M=texture(uFB,vec3(t.xy,uLay));');
   s = swap(s, 'uDye[2],smoothstep(.09,.20,al.g)*step(t.z,7.5)', 'uTint*.62+.02,smoothstep(.09,.20,al.g)*(1.-smoothstep(.2,.6,met))'); // the finish of the weapon colours its bright panels
   s = swap(s, 'float ro=M.z,met=M.w;', 'al*=1.-.92*smoothstep(.06,.30,A.a); float ro=M.z,met=M.w;'); // lamps are dark glass, so their own colour carries
+  s = swap(s, 'L=L*1.8+.04;', 'L=L*2.3+vec3(.085,.095,.11); al=al*1.2+.022;'); // it fills a third of the picture, so black paint must still show its shape in a dark street
   return swap(s, 'neon*(1.5+1.2*far)', '(A.r>A.g*2.?vec3(2.,.12,.06):uGlow)*(1.1+1.6*uHeat)'); };
 const load = async () => {
   const v = typeof window.V === 'undefined' ? '' : '?v=' + window.V, small = matchMedia('(pointer: coarse)').matches ? 1 : 0, [buf, tex] = await Promise.all([fetch('assets/guns/guns.bin' + v).then(r => r.arrayBuffer()), TEX.job('guns', THREE.ClampToEdgeWrapping, big => big ? 8 : 4)]);
