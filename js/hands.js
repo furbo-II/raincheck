@@ -31,8 +31,9 @@ const fallUp = t => [-.9 * t, 1.5 * t - 4.6 * t * t, .35 * t]; // the empty cell
 GFX.reloadBumps = RELOAD.map(r => r.bump);
 // after a shot: the pump goes back .30 s later and forward .17 s after that, the bolt .42 and .3
 const CYCLE = [null, { back: [[.28, 0], [.34, .085], [.45, .085], [.52, 0]] }, { back: [[.44, 0], [.52, .058], [.70, .058], [.79, 0]], turn: [[.36, 0], [.43, .7], [.80, .7], [.88, 0]], R: g => [[.10, ...g, 'R'], [.34, .090, .044, .066, 'bolt'], [.43, .090, .058, .070, 'bolt'], [.52, .088, .064, .122, 'bolt'], [.70, .088, .064, .122, 'bolt'], [.79, .090, .058, .070, 'bolt'], [.88, .090, .044, .066, 'bolt'], [1.12, ...g, 'R']] }, null];
-// a grenade leaves the left hand at once, so the arm is already stretched out and swings down across the picture
-const TOSS = (h, g) => [[0, -.18, .12, -.40, 'thrown'], [.07, -.12, .12, -.62, 'thrown'], [.26, -.15, -.16, -.50, 'thrown'], [.36, -.14, -.22, -.22, 'mag'], [.62, ...h, g]];
+// a grenade leaves the left hand at once, so the arm is already stretched out and swings down at the side.
+// Never further than the arm is long, or its cut end at the shoulder comes into the picture
+const TOSS = (h, g) => [[0, -.42, .11, .04, 'thrown'], [.07, -.33, .10, -.07, 'thrown'], [.26, -.36, -.14, 0, 'thrown'], [.38, -.38, -.25, .14, 'mag'], [.62, ...h, g]];
 // a list of hand poses at time s: place and turn
 const reach = (K, s, out) => { let i = 1; while (i < K.length - 1 && s >= K[i][0]) i++; const a = K[i - 1], b = K[i], u = sm((s - a[0]) / (b[0] - a[0])); for (let k = 0; k < 3; k++) out.p[k] = a[k + 1] + (b[k + 1] - a[k + 1]) * u; F.ql(out.q, G[a[4]], G[b[4]], u); return out; };
 const HL = { p: V(), q: [0, 0, 0, 1] }, HR = { p: V(), q: [0, 0, 0, 1] };
