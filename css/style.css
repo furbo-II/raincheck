@@ -136,3 +136,4 @@ html.touch #boss i{height:5px;margin:3px 0 2px}
 /* start menu on a low laptop screen: everything fits without scrolling */
 @media(max-height:820px) and (min-height:481px) and (min-width:700px){#menu #home{gap:9px;padding-block:20px}#home h1{font-size:72px;margin:0}#home .lead{font-size:16px;margin:0 0 2px;max-width:none}#home #acts{gap:9px}#home button:not(.go):not(.txt),#home input{min-height:42px;padding-block:7px}#home #maps small,#home #modes small{font-size:13px}#home button.go{padding-block:10px}#home #more button{padding-block:4px}}
 @media(max-height:560px){html:not(.touch) #feed p:nth-last-child(n+4){display:none}}
+html:not(.touch) #arms{transition:opacity .35s,transform .35s}html:not(.touch) #arms.off{opacity:0;transform:translateY(10px)}
