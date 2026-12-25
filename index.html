@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Saira+Semi+Condensed:wght@400;500;600&display=swap">
 <script>
-const V = '1798162721';
+const V = '1798163862';
 document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
 </script>
 </head>
@@ -17,6 +17,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
 <canvas id="view"></canvas>
 <div id="hud" hidden>
   <div id="top"><div id="zone"><b id="zname"></b><span id="zstate"></span><i id="zbar"><u></u></i></div><div id="clock"></div></div>
+  <div id="boss" hidden><b>Spider tank</b><i id="bossb"><u></u></i><span id="bosst"></span></div>
   <div id="board"><p id="bgoal"></p><ol id="ranks"></ol></div>
   <div id="feed" aria-live="off"></div>
   <div id="cross"><i></i><i></i><i></i><i></i><b></b></div><div id="hitm"></div><div id="scope"></div>
@@ -69,6 +70,7 @@ for (const f of [
   'shared/sim',
   'shared/nav',
   'shared/core',
+  'shared/boss',
   'shared/room',
   'shared/faces',
   'shared/maps',
@@ -90,6 +92,7 @@ for (const f of [
   'js/game',
   'js/scores',
   'js/corerun',
+  'js/boss',
   'js/cine',
   'js/career',
   'js/touch',

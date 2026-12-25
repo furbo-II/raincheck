@@ -143,6 +143,26 @@ jet = lambda s, o: hp(fade(norm(K_('sci-fi-sounds/thrusterFire_001')[int(o * SR)
 put('dash', made((jet(.35, .1), .9, 0), (Z('whooshes/whoosh-fast-hard'), .6, 0), sec=.42))
 put('djump', made((jet(.25, .3), .9, 0), (Z('whooshes/whoosh-fast-medium'), .5, 0), sec=.32))
 put('pad', made((jet(.55, .0), .8, 0), (Z('whooshes/whoosh-medium-hard'), .8, 0), (thump(110, 45, .3), .7, 0), sec=.8))
+# ---------- the spider tank
+def spool(x, r0, r1, sec, bend=.7):
+    """a motor that runs up or down: the recording is played faster and faster, or slower and slower"""
+    r = r0 + (r1 - r0) * np.linspace(0, 1, int(sec * SR)) ** bend; at = np.cumsum(r) % (len(x) - 2); return np.interp(at, np.arange(len(x)), x)
+motor = K_('opengameart/drill-3')[int(.2 * SR):int(1.15 * SR)]; heavy = K_('opengameart/drill-2')[int(.05 * SR):int(.65 * SR)]; spark = lambda o, d: hp(fade(norm(K_('opengameart/electric-1')[int(o * SR):int((o + d) * SR)]), d), 300); steam = hp(V('air_brake_04'), 250)
+soft = lambda x, ms: x * np.minimum(1, np.arange(len(x)) / (ms * SR / 1000)) ** .5 # tons set down, not a hammer
+put('tankstep', *[made((soft(lp(I(f'masonry_blunt_close_0{m}'), 2200), 8), 1, 0), (soft(lp(Z('impacts/impact-heavy-hard'), 1500), 8), .8, 0), (soft(lp(pitch(V('crash_dent_02'), .7), 2200), 8), .5, .004), (lp(I(f'gravel_hit_close_{g}'), 4400), .3, .015),
+    (lp(fade(spool(motor, .45, .8, .24), .24, .1), 5000) * np.sin(np.linspace(0, np.pi, int(.24 * SR))), .5, .06), (lp(fade(steam[int(o * SR):], .2), 6000), .14, .08), sec=.42, drive=1.8) for m, g, o in ((1, 22, .1), (2, 24, .5), (4, 25, .9), (3, 23, 1.2))])
+put('tanklock', made((lp(spool(heavy, .28, 1.2, 1.), 4500), .7, 0), (lp(spool(motor, .4, 1.5, 1.), 9000) * np.linspace(.25, 1, int(1. * SR)), .7, 0), (Z('mechanical/mechanical-ratchet-heavy'), .45, 0), (Z('mechanical/mechanical-lock-heavy'), .8, .84), sec=1.12, out=.12))
+put('tankgun', *[shot(pitch(a(f'rifle_308_3006_close_0{c}'), .72), pitch(a(f'rifle_308_3006_far_0{f}'), .8), 3., 7, (128, 48, .1), [(norm(hp(a(f'charging_handle_release_medium_0{1 + i % 4}'), 900)), .12, .02)], [(norm(lp(fade(X(f'explosion_small_bang_0{b}'), .2, .15), 4500)), .6, 0)], .24, 1.5) for i, (c, f, b) in enumerate([(1, 1, 1), (3, 2, 4), (4, 3, 7), (5, 4, 1), (6, 5, 4)])], kbps=96)
+put('tankrocket', *[made((X_, 1, 0), (thump(92, 36, .3), .7, 0), (hp(X('explosion_rocket_02'), 900), .2, .02), sec=1.7, out=1.2) for X_ in (a('rocket_launch_01'), a('rocket_launch_03'))], kbps=96)
+put('tankleap', made((fade(steam, .7), .4, 0), (jet(.6, .0), .9, .08), (pitch(V('crash_dent_03'), .7), .5, 0), (thump(85, 38, .35), .9, .05), (Z('whooshes/whoosh-medium-hard'), .5, .12), sec=1.15))
+put('tankland', made((K_('opengameart/ground_slam-2'), .8, 0), (I('masonry_blunt_close_04'), .7, 0), (V('crash_wreck_01'), .9, 0), (X('explosion_small_bang_04'), .7, 0), (thump(66, 26, .7), .6, 0), (X('debris_rain_stone_03'), .5, .25), (lp(I('rubble_falling_close_04'), 7000), .5, .08), (pitch(I('metal_blunt_heavy_close_01'), .5), .4, 0), sec=2.2, drive=2.2), kbps=96)
+put('tankvent', made((Z('mechanical/mechanical-latch-heavy'), .8, 0), (Z('mechanical/mechanical-shutter-heavy'), .5, .05), (fade(steam, 1.85, 1.3), .8, .12), (K_('opengameart/hiss-2'), .3, .1), sec=2., out=1.))
+put('tankping', *[made((hp(I(f'metal_bullet_close_{b}'), 700), .8, 0), (lp(pitch(V(f'crash_dent_0{d}'), 1.2), 5000), .5, 0), (pitch(I('metal_blunt_medium_close_01'), .6), .5, 0), sec=.26, out=.2) for b, d in (('01', 4), ('04', 3), ('06', 4), (21, 3), (24, 4))]) # one and the same ring, or a burst plays a tune
+put('tankweak', *[made((V('crash_dent_02'), .9, 0), (I(f'glass_shatter_close_0{g}'), .35, 0), (spark(o, .4), .4, .02), (Z('impacts/impact-deep-hard'), .8, 0), (thump(140, 55, .12), .5, 0), sec=.5) for g, o in ((2, .3), (5, 1.2), (3, 2.1))])
+put('tankdown', made((X('explosion_small_bang_05'), .9, 0), (lp(spool(heavy, 1., .15, 2.1, 1.3), 5000) * np.linspace(1, .4, int(2.1 * SR)), .3, .05), (pitch(V('crash_fold_03'), .8), .9, .1), (pitch(V('crash_dent_06'), .7), .5, .2), (spark(.3, .35), .35, .35), (spark(1.2, .35), .4, .95), (spark(2.1, .4), .45, 1.55), (fade(steam, 1.6, 1.), .3, .5), sec=2.3, out=.5))
+put('tankboom', made((X('explosion_big_05'), 1, 0), (X('explosion_car_01'), .9, 0), (X('explosion_grenade_05'), .7, 0), (thump(60, 21, 1.4), 1.1, 0), (X('debris_rain_mixed_04'), .3, .5), (V('crash_wreck_04'), .35, .3), sec=3.4, out=2.4, drive=1.6), kbps=96)
+horn = norm(fade(lp(pitch(V('horn_truck_05'), .74), 3200), 2.2, .5)); far = echo(horn, street(1.6, 1.6, .5, seed=8))[0]
+put('tankarrive', made((Z('cinematic-hits/cinematic-slam-massive'), .7, 0), (horn, .5, .3), (far, .6, .3), (horn, .3, 1.75), (far, .5, 1.75), sec=4.2, out=1.8, drive=1.1))
 # signals: short, sober, no melodies
 sig = lambda f, sec=1.2, cut=6500: made((lp(Z(f), cut), 1, 0), sec=sec, drive=1, v=.8)
 put('health', made((lp(Z('digital/digital-process-clear'), 6000), .5, 0), (Z('mechanical/mechanical-latch-light'), .7, 0), sec=.7)); put('shield', made((lp(Z('digital/digital-power-up'), 5000), .8, 0), (Z('mechanical/mechanical-lock-light'), .5, 0), sec=.9)); put('over', made((lp(Z('digital/digital-power-up'), 5000), .7, 0), (Z('booms-and-bass/boom-hit-strong'), .9, .05), sec=1.3))
