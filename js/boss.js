@@ -2,7 +2,7 @@
 // The spider tank on screen: its model, the announcements of its attacks, health bar, marker and its end. The rules are in shared/boss.js, the model in js/tank.js.
 {
 const K = GAME.kit, WARN = [1, .13, .04], HOT = [1, .48, .16], EMBER = [1, .55, .2], { A, ST } = BOSS, $ = id => document.getElementById(id), rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, wrap = a => { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a += 6.283185; return a; };
-let tank = null, at = null, was = 0, rings = [], rockets = [], wreck = 0, walked = 0, steam = 0, shown = '';
+let tank = null, at = null, was = 0, rings = [], rockets = [], wreck = 0, walked = 0, steam = 0, shown = '', look = 0, plain = false;
 const S = () => GAME.s, near = (x, y, z) => { const c = GFX.cam.position; return Math.hypot(x - c.x, y - c.y, z - c.z); }, jolt = (x, y, z, k, r) => { const s = S(); s.shake = Math.max(s.shake, k * clamp(1 - near(x, y, z) / r, 0, 1)); };
 const ground = (x, y, z) => { const h = SIM.ray(x, y + 1.8, z, 0, -1, 0, 5); return h ? y + 1.8 - h.t : y; };
 const dust = (x, y, z, n, r, s = .5) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rnd(-.2, .2); GAME.fx.smoke(x + Math.cos(a) * r, y + .15, z + Math.sin(a) * r, rnd(.6, 1.2) * s, [.085, .082, .078], 1.1); const p = S().parts.at(-1); if (p) { p.vx = Math.cos(a) * r * 1.6; p.vz = Math.sin(a) * r * 1.6; } } };
@@ -52,7 +52,9 @@ const B = GAME.boss = {
   hud: () => {
     const s = S(), P = s.P, e = $('boss'), on = !!at && at.st !== ST.LEAVE && at.cloak < .9; if (e.hidden === on) e.hidden = !on; if (!at) return; const d = Math.round(Math.hypot(at.x - P.x, at.z - P.z)), aimed = at.tgt === s.me && (at.act === A.LOCK || at.act === A.GUN), open = at.vent > .5 && at.st === ST.FIGHT;
     if (on) { K.bar('bossb', at.hp); const t = at.st === ST.DOWN ? 'About to blow' : open ? 'Flaps open: shoot its back' : aimed ? 'Aiming at you, take cover' : 'Weak spot: the lenses in front'; if (t !== shown) { shown = t; $('bosst').textContent = t; } const c = at.st === ST.DOWN || aimed ? 'bad' : open ? 'open' : ''; if (e.className !== c) e.className = c; }
-    if (s.alive && at.st < ST.LEAVE && (d > 9 || aimed)) K.mark('boss', [at.x, at.y + 4.1, at.z], aimed ? 'Aiming at you' : `Spider tank ${d} m`, aimed ? 'emark' : 'bmark', null, 1);
+    // no label on a tank you can see: its bar is on the screen already
+    const off = Math.abs(((Math.atan2(P.x - at.x, P.z - at.z) - s.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416); if ((look -= dt) < 0) { look = .25; plain = off < .6 && d < 38 && SIM.los(P.x, P.y + 1.6, P.z, at.x, at.y + 2.4, at.z); }
+    if (s.alive && at.st < ST.LEAVE && !plain && (d > 9 || aimed)) K.mark('boss', [at.x, at.y + 4.1, at.z], aimed ? 'Aiming at you' : `Spider tank ${d} m`, aimed ? 'emark' : 'bmark', null, 1);
     if (s.alive) { let n = null, b = 1e9; for (const r of rings) { const q = Math.hypot(r.x - P.x, r.z - P.z); if (q < r.r + .3 && Math.abs(r.y - P.y) < 2.6 && q < b) { b = q; n = r; } } if (n) K.mark('ring', [n.x, n.y + .6, n.z], n.big ? 'Shock wave, get out' : 'Rockets, get out', 'emark', null, 1); }
   },
   radar: (g, X, Z) => { if (!at || at.st === ST.LEAVE) return; const x = X(at.x), z = Z(at.z); g.save(); g.translate(x, z); g.rotate(-at.a); g.strokeStyle = g.fillStyle = '#ff5a34'; g.lineWidth = 2.4; g.beginPath(); for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { g.moveTo(a * 4, b * 4); g.lineTo(a * 10, b * 9); } g.stroke(); g.fillRect(-5, -6, 10, 12); g.restore(); for (const r of rings) { g.strokeStyle = 'rgba(255,90,52,.9)'; g.lineWidth = 1.5; g.beginPath(); g.arc(X(r.x), Z(r.z), r.r * 3.85, 0, 7); g.stroke(); } }

@@ -48,7 +48,7 @@ const msg = m => { switch (m.k) {
   case 'hurt': hurt(m); break; case 'die': die(m); break; case 'assist': tag('Assist', 2); break;
   case 'pick': { const k = MAP.pickups[m.i];  SND.play(m.t, m.id === S.me ? null : [k.x, k.y, k.z]); if (m.id === S.me) tag({ health: 'Repaired', shield: 'Shield up', over: 'Overdrive: double damage' }[m.t]); else if (m.t === 'over') feed(m.id, 'took overdrive'); break; }
   case 'zone': S.zone = m.z; S.warned = 0; say(ZONES[m.z.i].name, 'The zone has moved'); SND.play('zone'); break;
-  case 'seen': say('You are exposed', 'Standing still shows you to everyone. Move!', RED); SND.play('warn'); break;
+  case 'seen': if (!GAME.boss.at) say('You are exposed', 'Standing still shows you to everyone. Move!', RED); SND.play('warn'); break;
   case 'start': S.state = 'play'; GAME.cine.end(); S.film = 1; GFX.decal.clear(); S.left = m.left; GAME.scores.fresh(); roster(m.ps); $('tab').hidden = true; if (GAME.core.on()) GAME.core.welcome(); else say('New match', ZONES[m.z.i].name + ' is the first zone'); break;
   case 'end': { S.state = 'end'; const won = S.o.teams ? m.win.tm === S.ps.get(S.me)?.tm : m.win.id === S.me; S.result = m.win.tm === -1 ? 'A draw' : won ? (S.o.teams ? 'Your team wins' : 'You win') : S.o.teams ? (m.win.tm ? 'Pink' : 'Cyan') + ' team wins' : name(m.win.id) + ' wins'; roster(m.ps); SND.play(won ? 'win' : 'lose'); S.endT = 0; S.gain = GAME.earn(S.ps.get(S.me)?.s || 0, won); S.best = m.ps.filter(p => !S.o.teams || m.win.tm === -1 || p.tm === m.win.tm).sort((a, b) => b.s - a.s || b.k - a.k); break; }
 } };
