@@ -3,6 +3,7 @@
 [hidden]{display:none!important}canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
 button,input,select{font:inherit;color:inherit}h1,h2,p{margin:0}
 /* menus */
+#pic{position:fixed;inset:0;background:#0a0b0d center/cover;pointer-events:none;transition:opacity .8s .3s}#pic.off{opacity:0}
 #menu{position:fixed;inset:0;overflow:auto;background:linear-gradient(90deg,rgba(9,10,12,.90),rgba(9,10,12,.55) 45%,rgba(9,10,12,0) 78%)}
 #menu section{min-height:100%;width:min(460px,100%);padding:32px clamp(20px,5vw,72px);box-sizing:content-box;max-width:calc(100% - 2*clamp(20px,5vw,72px));display:flex;flex-direction:column;justify-content:center;gap:14px}
 #settings{width:min(860px,100%)!important}h1{font:800 clamp(64px,11vw,128px)/.84 var(--head);text-shadow:none}h2{font:800 52px/1 var(--head)}

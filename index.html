@@ -3,18 +3,23 @@
 <head>
 <meta charset="utf-8">
 <title>Raincheck</title>
-<meta name="claude:search" content="Raincheck is a first-person arena shooter in a small neon city in the rain. You play an armoured robot, carry four sci-fi weapons and fight seven bots over a capture zone that keeps moving. Runs in the browser with keyboard and mouse, trackpad, or touch on a phone; similar in feel to Quake or Unreal Tournament.">
+<meta name="claude:search" content="Raincheck is a first-person shooter in a small neon city in the rain. You play a mercenary or a droid with four sci-fi weapons, hold a capture zone that keeps moving or carry a core into the other gate, against bots or up to eight players online. Walls, cars and crates break, and a spider tank walks in once per match. Runs in the browser on a laptop or a phone.">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icon-180.png"><link rel="icon" href="assets/icon-192.png"><meta name="theme-color" content="#0a0714"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Raincheck">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Saira+Semi+Condensed:wght@400;500;600&display=swap">
 <script>
-const V = '1798170507';
+const V = '1798171005';
 document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
 </script>
 </head>
 <body>
 <canvas id="view"></canvas>
+<div id="pic"></div>
+<script>
+// the street behind the start menu as a picture, until the real one is loaded. Made with dev/tools/menu.js
+{ let m = 0; try { m = JSON.parse(localStorage.getItem('raincheck'))?.map ? 1 : 0; } catch { } document.getElementById('pic').style.backgroundImage = `url(assets/menu-${m}.webp?v=${V})`; }
+</script>
 <div id="hud" hidden>
   <div id="top"><div id="zone"><b id="zname"></b><span id="zstate"></span><i id="zbar"><u></u></i></div><div id="clock"></div></div>
   <div id="boss" hidden><b>Spider tank</b><i id="bossb"><u></u></i><span id="bosst"></span></div>
