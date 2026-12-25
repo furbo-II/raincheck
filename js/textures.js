@@ -42,13 +42,13 @@ const surfaces = async big => {
   }
   photos = null; return { data: [A, B], size: M, layers: L, seed };
 };
-// pictures of the figures: colour with the glowing parts in alpha, and normal, roughness, metal from four stacked grey pictures
-const figures = async big => {
-  const LAY = TEX.LAY, M = big ? 1024 : 512, L = LAY.length, X = new Uint8Array(M * M * 4 * L), Y = new Uint8Array(M * M * 4 * L), g = cv(M).getContext('2d', { willReadFrequently: true }), pics = await Promise.all(LAY.map(n => Promise.all([n, n + '-n'].map(k => pic(`fig/${big ? 'l-' : 's-'}${k}.webp`)))));
+// pictures of the figures and of the weapons in your hands: colour with the glowing parts in alpha, and normal, roughness, metal from four stacked grey pictures
+const layers = (dir, list) => async big => {
+  const LAY = list(), M = big ? 1024 : 512, L = LAY.length, X = new Uint8Array(M * M * 4 * L), Y = new Uint8Array(M * M * 4 * L), g = cv(M).getContext('2d', { willReadFrequently: true }), pics = await Promise.all(LAY.map(n => Promise.all([n, n + '-n'].map(k => pic(`${dir}/${big ? 'l-' : 's-'}${k}.webp`)))));
   for (let l = 0; l < L; l++) { const o = l * M * M * 4, [a, b] = pics[l]; if (!a || !b) throw Error('picture missing: ' + LAY[l]); const w = b.width, get = (i, y, s) => { g.drawImage(i, 0, y, s, s, 0, 0, M, M); return g.getImageData(0, 0, M, M).data; }; X.set(get(a, 0, a.width), o); [[Y, 0], [Y, 1], [Y, 2], [Y, 3], [X, 3]].forEach(([T, ch], i) => { const d = get(b, i * w, w); for (let p = 0; p < d.length; p += 4) T[o + p + ch] = d[p]; }); a.close?.(); b.close?.(); if (l & 1) await new Promise(q => setTimeout(q, 0)); }
   return { data: [X, Y], size: M, layers: L };
 };
-TEX.LAY = ['ops', 'opsgear', 'street', 'army', 'armygear', 'heads', 'droid', 'gear', 'cloth']; TEX.jobs = { surfaces, figures };
+TEX.LAY = ['ops', 'opsgear', 'street', 'army', 'armygear', 'heads', 'droid', 'gear', 'cloth']; TEX.jobs = { surfaces, figures: layers('fig', () => TEX.LAY), guns: layers('guns', () => ['0', '1', '2', '3']) };
 // two texture arrays, unpacked in a worker where the browser can
 TEX.job = async (job, wrap, aniso) => {
   const big = !matchMedia('(pointer: coarse)').matches; let o = null;

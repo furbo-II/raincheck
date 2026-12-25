@@ -53,6 +53,15 @@ class Frame:
     def to(s,p): return (p-s.o)@s.M.T
     def out(s,q): return np.asarray(q)@s.M+s.o
 SUB=np.array([[i,j,k] for i in (0,1) for j in (0,1) for k in (0,1)])
+def blocks(c):
+    """groups rows of whole numbers that are the same"""
+    _,i=np.unique(c,axis=0,return_inverse=True); i=i.ravel(); o=np.argsort(i,kind='stable'); return np.split(o,np.flatnonzero(np.diff(i[o]))+1)
+def near_only(f,q=None):
+    """lets a part look only at those of its shapes that can matter around the points q; without points, at all again"""
+    P=getattr(f,'__self__',None)
+    if P is None or not hasattr(P,'m'): return
+    P.act=None
+    if q is not None: c=(q.min(0)+q.max(0))/2; R=np.linalg.norm(q-c,axis=1).max()+.10; d=[g(c[None])[0] for _,g in P.m]; k=[m for m,v in zip(P.m,d) if v<R]; P.act=k or [P.m[int(np.argmin(d))]]
 def field(f,lo,hi,h):
     """evaluates f on a grid, but only near the surface"""
     lo=np.asarray(lo,float); n=(np.ceil((np.asarray(hi)-lo)/h/8).astype(int)+1)*8+1; c=[lo[i]+np.arange(0,n[i],8)*h for i in range(3)]; C=np.stack(np.meshgrid(*c,indexing='ij'),-1); V=f(C.reshape(-1,3)).reshape(C.shape[:3]); up=np.repeat(np.repeat(np.repeat(V,8,0),8,1),8,2)[:n[0],:n[1],:n[2]].astype(np.float32); m=np.zeros(n,bool)
@@ -61,7 +70,8 @@ def field(f,lo,hi,h):
         for b in (-1,0,1):
             for d in (-1,0,1): k|=r[1+a:r.shape[0]-1+a,1+b:r.shape[1]-1+b,1+d:r.shape[2]-1+d]
     m=np.repeat(np.repeat(np.repeat(k,8,0),8,1),8,2)[:n[0],:n[1],:n[2]]; ix=np.argwhere(m); out=up
-    for a in range(0,len(ix),400000): j=ix[a:a+400000]; out[j[:,0],j[:,1],j[:,2]]=f(lo+j*h)
+    for a in blocks(ix//32): j=ix[a]; q=lo+j*h; near_only(f,q); out[j[:,0],j[:,1],j[:,2]]=f(q)
+    near_only(f)
     return out,lo
 def grad(f,p,e=.0008):
     g=np.zeros_like(p)
@@ -104,13 +114,17 @@ class Atlas:
             X=np.vstack(X).astype(int); W=np.vstack(W); K=np.concatenate(K); flat=X[:,1]*S+X[:,0]; _,first=np.unique(flat,return_index=True); X,W,K=X[first],W[first],K[first]; F=q['ix'][K]; pos=(P[F]*W[...,None]).sum(1); nor=(NN[F]*W[...,None]).sum(1); nor/=np.linalg.norm(nor,axis=1,keepdims=True)+1e-9
             e1,e2=P[F[:,1]]-P[F[:,0]],P[F[:,2]]-P[F[:,0]]; d1,d2=q['uv'][F[:,1]]-q['uv'][F[:,0]],q['uv'][F[:,2]]-q['uv'][F[:,0]]; det=d1[:,0]*d2[:,1]-d2[:,0]*d1[:,1]; det=np.where(np.abs(det)<1e-12,1e-12,det)[:,None]; T=(e1*d2[:,1:]-e2*d1[:,1:])/det; B=(e2*d1[:,:1]-e1*d2[:,:1])/det
             for v in (T,B): v-=nor*(v*nor).sum(1,keepdims=True); v/=np.linalg.norm(v,axis=1,keepdims=True)+1e-12
-            f=q['f']; x=pos.copy()
-            for _ in range(3): x-=grad(f,x)*np.clip(f(x),-.004,.004)[:,None]
-            fd=lambda p: q.get('d',f)(p); fine=q['mats'].get('detail'); g0=grad(f,x,.0006); F2=(lambda p: f(p)+fine(p)) if fine else f; g=grad(F2,x,.0006)
-            nx,ny=(g*T).sum(1),(g*B).sum(1); ao=np.zeros(len(x)); 
-            for d,w in ((.004,.25),(.010,.3),(.022,.25),(.045,.2)): ao+=w*np.clip(f(x+g0*d)/d,0,1)
-            e=.0022; lap=sum(f(x+np.eye(3)[i]*e)+f(x-np.eye(3)[i]*e) for i in range(3))/6-f(x); cv=lap/e
-            col,ro,me,li=ink(q,x,g0,ao,cv,fine(x) if fine else np.zeros(len(x)))
+            allpos,allT,allB=pos,T,B; col=np.zeros((len(pos),3)); ro,me,li,nx,ny=np.zeros((5,len(pos)))
+            for sel in blocks(np.floor(allpos/.07).astype(int)):
+                near_only(q['f'],allpos[sel]); pos,T,B=allpos[sel],allT[sel],allB[sel]
+                f=q['f']; x=pos.copy()
+                for _ in range(3): x-=grad(f,x)*np.clip(f(x),-.004,.004)[:,None]
+                fd=lambda p: q.get('d',f)(p); fine=q['mats'].get('detail'); g0=grad(f,x,.0006); F2=(lambda p: f(p)+fine(p)) if fine else f; g=grad(F2,x,.0006)
+                nx[sel],ny[sel]=(g*T).sum(1),(g*B).sum(1); ao=np.zeros(len(x)); 
+                for d,w in ((.004,.25),(.010,.3),(.022,.25),(.045,.2)): ao+=w*np.clip(f(x+g0*d)/d,0,1)
+                e=.0022; lap=sum(f(x+np.eye(3)[i]*e)+f(x-np.eye(3)[i]*e) for i in range(3))/6-f(x); cv=lap/e
+                col[sel],ro[sel],me[sel],li[sel]=ink(q,x,g0,ao,cv,fine(x) if fine else np.zeros(len(x)))
+            near_only(q['f'])
             j=(X[:,1],X[:,0]); C[j]=col; N[j]=np.stack([nx*.5+.5,-ny*.5+.5,ro,me],1); A[j]=li; done[j]=1
         if spread: s.spread(done,C,N,A)
         return done

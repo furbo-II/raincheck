@@ -6,7 +6,8 @@ K=pickle.load(open(WORK+'/dump/skins.pkl','rb')); ab=np.abs
 class Part:
     def __init__(s,*m,seams=(),bolts=(),keep=False):
         s.m=m if keep else [q for q in m if q[0]!='lit']; s.lit=[] if keep else [g for n,g in m if n=='lit']; s.seams=seams; s.bolts=bolts
-    def f(s,p): return U(*[g(p) for _,g in s.m])
+    act=None
+    def f(s,p): return U(*[g(p) for _,g in s.act or s.m])
     def __call__(s,p): return s.f(p)
     def get(s,k,d=None): return s.fine if k=='detail' and (s.seams or s.bolts) else d
     def fine(s,p):
@@ -15,7 +16,7 @@ class Part:
         for c,r in s.bolts: q=L2(p-np.asarray(c)); o=np.maximum(o,.0016*np.clip(1.3-ab(q-r)/.0014,0,1))
         return o
     def mat(s,p):
-        D=np.stack([g(p) for _,g in s.m]); r=np.array([m for m,_ in s.m],dtype='U8')[D.argmin(0)]
+        M=s.act or s.m; D=np.stack([g(p) for _,g in M]); r=np.array([m for m,_ in M],dtype='U8')[D.argmin(0)]
         for g in s.lit: r[g(p)<0]='lit'
         return r
 # colour (linear), roughness, metal, how easily it chips, dye takes on bright ones only
