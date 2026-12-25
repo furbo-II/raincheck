@@ -11,6 +11,7 @@ First run `ln -sfn .. dev/public` from the repository root. The tests and the ba
 - `trailer.js`: repeatable film shots, see the top of the file. `trailer.js scene NAME out` films a directed scene from `test/shots.js` (bots as actors, see `test/stage.js`); add a step such as 12 for a quick small look.
 - `node dev/test/online.js 2 10`: one host and two guests over WebRTC. Needs the `peer` package in `/tmp/ps/node_modules`.
 - `node dev/test/lost.js`: what happens online when a phone sleeps, a line breaks, the connection service goes or the host leaves. Needs the same package.
+- `node dev/test/safari.js out.png 8`: the game in the engine of Safari, on Linux. See the top of the file for the two packages it needs.
 - `node dev/tools/menu.js 0` and `1`: renew the pictures behind the start menu while the game loads, after the street there has changed.
 - `MODE=core node dev/test/lag.js 3 25`: the same with a slow, lossy connection, a late guest, a guest that vanishes and a host that closes the tab. `soak.js 1 60`: bot matches without a browser, reports broken numbers, bots that hang, quick deaths after a spawn and what each weapon does.
 - `dev/tools/bake.sh 2`: rebuilds `assets/baked.js`: light on every surface, its main direction, probes for moving things and the light in the air. Signs, lamps and strips get their real-world colours in `shared/maps.js`; how strongly they shine is in `dev/tools/dump.js`. `faces.js` in `dev/test` takes pictures of bots up close. Needed after any change to `shared/map.js` or `shared/faces.js`.
