@@ -33,7 +33,7 @@ class Room {
     this.pl = new Map(); this.nid = 1; this.t = 0; this.tick = 0; this.acc = 0; this.proj = []; this.pid = 1; this.fresh(); this.fill();
   }
   fresh() {
-    this.state = 'play'; this.left = this.o.time; this.zi = Math.floor(Math.random() * ZONES.length); this.zn = this.pickZone(); this.zt = ZTIME; this.zs = 0; this.zo = 0;
+    this.gone = new Map(); this.state = 'play'; this.left = this.o.time; this.zi = Math.floor(Math.random() * ZONES.length); this.zn = this.pickZone(); this.zt = ZTIME; this.zs = 0; this.zo = 0;
     this.picks = MAP.pickups.map((p, i) => ({ ...p, i, at: p.t === 'over' ? 20 : 0 })); this.proj = []; this.sky = []; this.brk = MAP.brk.map(b => { BREAKS.set(b.id, 0); return { hp: b.K.hp, t: 0, by: 0 }; });
     if (this.o.mode === 'core') CORE.reset(this); BOSS.reset(this); for (const p of this.pl.values()) { p.score = p.kills = p.deaths = p.cap = p.streak = p.strike = 0; }
   }
@@ -45,15 +45,17 @@ class Room {
     const p = { id: this.nid++, name, look: LOOK.ok(look) ? look : LOOK.of(name), bot: bot || null, col, s: SIM.newPlayer(), hp: 0, sh: 0, dead: 0, resp: .1, prot: 0, over: 0, score: 0, kills: 0, deaths: 0, cap: 0, streak: 0, multi: 0, lastK: -9, q: [], ack: 0, hist: [], budget: 12, still: 0, sx: 0, sz: 0, seen: 0, idle: 0, dmgBy: new Map() };
     let a = 0, b = 0; for (const q of this.pl.values()) q.team ? b++ : a++; p.team = a <= b ? 0 : 1; this.pl.set(p.id, p); return p;
   }
-  join(name, look) {
+  // key: the same for the same player, so that somebody who lost the connection gets the score and the team back
+  join(name, look, key) {
+    const g = key && this.gone.get(key), old = g && this.t - g.t < 180 ? g : null; this.gone.delete(key);
     const humans = [...this.pl.values()].filter(p => !p.bot).length; if (humans >= this.o.max) return null;
-    if (this.pl.size >= this.o.max) { const men = t => this.o.teams ? [...this.pl.values()].filter(p => !p.bot && p.team === t).length * 1e4 : 0, rank = p => men(p.team) + p.score + (this.core && this.core.by === p.id ? 1e6 : 0), b = [...this.pl.values()].filter(p => p.bot).sort((a, b) => rank(a) - rank(b))[0]; // in teams: from the side with fewer people
+    if (this.pl.size >= this.o.max) { const men = t => this.o.teams ? [...this.pl.values()].filter(p => !p.bot && p.team === t).length * 1e4 : 0, rank = p => (old && this.o.teams && p.team !== old.team ? 1e7 : 0) + men(p.team) + p.score + (this.core && this.core.by === p.id ? 1e6 : 0), b = [...this.pl.values()].filter(p => p.bot).sort((a, b) => rank(a) - rank(b))[0]; // in teams: from the side with fewer people
       if (b) this.remove(b.id); }
-    const p = this.add(String(name || 'Runner').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 14).trim() || 'Runner', null, look); this.fill();
-    this.send(p.id, { k: 'welcome', id: p.id, o: this.o, ps: this.roster(), z: this.zone(), left: this.left, state: this.state, t: this.t }); this.all({ k: 'ps', ps: this.roster() }, p.id); this.all({ k: 'msg', s: p.name + ' joined' }, p.id); return p.id;
+    const p = this.add(String(name || 'Runner').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 14).trim() || 'Runner', null, look); if (key) p.key = key; if (old) for (const k of ['team', 'score', 'kills', 'deaths', 'cap']) p[k] = old[k]; this.fill();
+    this.send(p.id, { k: 'welcome', id: p.id, o: this.o, ps: this.roster(), z: this.zone(), left: this.left, state: this.state, t: this.t }); this.all({ k: 'ps', ps: this.roster() }, p.id); this.all({ k: 'msg', s: p.name + (old ? ' is back' : ' joined') }, p.id); return p.id;
   }
   remove(id) { const p = this.pl.get(id); if (!p) return; if (this.core) CORE.drop(this, p); this.pl.delete(id); if (this.zo === id) this.zo = 0; this.all({ k: 'ps', ps: this.roster() }); }
-  leave(id) { const p = this.pl.get(id); if (!p) return; this.remove(id); this.all({ k: 'msg', s: p.name + ' left' }); this.fill(); this.all({ k: 'ps', ps: this.roster() }); }
+  leave(id) { const p = this.pl.get(id); if (!p) return; if (p.key) this.gone.set(p.key, { t: this.t, team: p.team, score: p.score, kills: p.kills, deaths: p.deaths, cap: p.cap }); this.remove(id); this.all({ k: 'msg', s: p.name + ' left' }); this.fill(); this.all({ k: 'ps', ps: this.roster() }); }
   fill() {
     const bots = [...this.pl.values()].filter(p => p.bot); const want = this.o.bots ? this.o.max : 0;
     while (this.pl.size < want) { const used = new Set([...this.pl.values()].map(p => p.name)); const name = NAMES.filter(n => !used.has(n)).sort(() => Math.random() - .5)[0]; this.add(name, { think: 0, path: null, pi: 0, tgt: null, see: 0, yaw: 0, pitch: 0, ex: 0, ey: 0, strafe: 1, st: 0, w: 0, stuck: 0, lx: 0, lz: 0, trait: Math.random(), hunt: 0, seq: 0 }, LOOK.set(LOOK.of(name), 0, NAMES.indexOf(name))); } // as many fighters as droids
