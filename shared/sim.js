@@ -57,8 +57,8 @@ function move(p, c) {
   if (b & (K.FIRE | K.ZOOM)) p.run = -.35; else if (p.run < 0) p.run = Math.min(0, p.run + DT); else if (p.g) p.run = moving && amt > .85 && f > .5 ? Math.min(1, p.run + DT / .45) : Math.max(0, p.run - DT / .15);
   p.lag = Math.max(0, p.lag - DT); const max = (WALK + (SPRINT - WALK) * Math.max(0, p.run)) * (p.lag > 0 ? .7 : 1) * amt * (b & K.ZOOM ? .62 : 1) * (p.w === 2 || p.w === 3 ? .95 : 1) * (p.load ? .88 : 1); // load: carrying the core
   p.dashCd = Math.max(0, p.dashCd - DT); p.pad = Math.max(0, p.pad - DT); p.coy = p.g ? COYOTE : Math.max(0, p.coy - DT); p.jb = press & K.JUMP ? Math.max(BUFFER, p.lag + DT * 2) : Math.max(0, p.jb - DT); p.db = press & K.DASH ? BUFFER : Math.max(0, p.db - DT);
-  if (p.g && !(p.dashT > 0)) { const v = Math.hypot(p.vx, p.vz); if (v > 0) { const n = Math.max(0, v - Math.max(v, 3) * 9.5 * DT) / v; p.vx *= n; p.vz *= n; } }
-  if (moving) { const add = max - (p.vx * wx + p.vz * wz); if (add > 0) { const a = Math.min(add, (p.g ? 95 : 15) * DT); p.vx += wx * a; p.vz += wz * a; } }
+  if (p.g && !(p.dashT > 0)) { const v = Math.hypot(p.vx, p.vz); if (v > 0) { const n = Math.max(0, v - Math.max(v, 3) * 7.5 * DT) / v; p.vx *= n; p.vz *= n; } }
+  if (moving) { const add = max - (p.vx * wx + p.vz * wz); if (add > 0) { const a = Math.min(add, (p.g ? 78 : 15) * DT); p.vx += wx * a; p.vz += wz * a; } }
   if (p.db > 0 && p.dashCd <= 0 && !p.load) { p.db = 0; p.dashCd = 2.2; p.dashT = .15; if (moving) { p.dx = wx; p.dz = wz; } else { p.dx = -sy; p.dz = -cy; } p.cl = 0; ev |= EV.DASH; }
   if (p.dashT > 0) { p.dashT -= DT; p.vx = p.dx * 16; p.vz = p.dz * 16; if (p.dashT <= 0) { p.vx = p.dx * 7.5; p.vz = p.dz * 7.5; } }
   if (p.jb > 0 && p.lag <= 0 && (p.g || p.coy > 0)) { p.vy = JUMPV; p.g = p.coy = p.jb = 0; p.jumps = 1; ev |= EV.JUMP; }
