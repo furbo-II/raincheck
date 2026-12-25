@@ -54,7 +54,7 @@ const cue = () => {
   let want = m.end ? '' : m.on && (m.late || (on?.n === 'fight' ? d < BAR * 16 || fury > 2 && d < BAR * 32 : fury > 5 && d > BAR * 16)) ? 'fight' : base;
   if (want) { fetchTape(want); if (m.on) fetchTape('fight'); if (!tape[want].b) { if (on?.n === 'menu' && m.on) want = ''; else return; } } if ((on?.n || '') === want) return;
   const swap = on && want && m.on && on.n !== 'menu', step = want === 'fight' ? BAR : BAR * 4, go = swap ? on.t + Math.ceil((t + .1 - on.t) / step) * step : t + .05, len = swap ? BAR : 1.2; since = go;
-  if (on) { const q = on; at[q.n] = (q.p + go - q.t) % LOOP[q.n]; q.g.gain.cancelScheduledValues(go); q.g.gain.setTargetAtTime(0, go, len / 3); q.s.stop(go + len * 3); q.s.onended = () => q.g.disconnect(); on = null; }
+  if (on) { const q = on; at[q.n] = Math.max(0, q.p + go - q.t) % LOOP[q.n]; q.g.gain.cancelScheduledValues(go); q.g.gain.setTargetAtTime(0, go, len / 3); q.s.stop(go + len * 3); q.s.onended = () => q.g.disconnect(); on = null; }
   if (!want) return; for (const n in tape) if (n !== want && !(m.on && (n === base || n === 'fight'))) delete tape[n];
   const { b, o } = tape[want], s = A.createBufferSource(), g = gain(0, score), p = m.on ? Math.floor((at[want] || 0) / BAR / 8 + .01) * BAR * 8 : 0; s.buffer = b; s.loop = true; s.loopStart = o + .15; s.loopEnd = s.loopStart + LOOP[want]; s.connect(g); s.start(go, s.loopStart + p); g.gain.setValueAtTime(0, go); g.gain.setTargetAtTime(1, go, len / 3); on = { n: want, s, g, t: go, p };
 };
