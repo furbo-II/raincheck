@@ -10,7 +10,7 @@ First run `ln -sfn .. dev/public` from the repository root. The tests and the ba
 - `trailer.js`: repeatable film shots, see the top of the file.
 - `node dev/test/online.js 2 10`: one host and two guests over WebRTC. Needs the `peer` package in `/tmp/ps/node_modules`.
 - `MODE=core node dev/test/lag.js 3 25`: the same with a slow, lossy connection, a late guest, a guest that vanishes and a host that closes the tab. `soak.js 1 60`: bot matches without a browser, reports broken numbers, bots that hang, quick deaths after a spawn and what each weapon does.
-- `dev/tools/bake.sh 2`: rebuilds `assets/baked.js`. Needed after any change to `shared/map.js` or `shared/faces.js`.
+- `dev/tools/bake.sh 2`: rebuilds `assets/baked.js`: light on every surface, its main direction, probes for moving things and the light in the air. Signs, lamps and strips get their real-world colours in `shared/maps.js`; how strongly they shine is in `dev/tools/dump.js`. `faces.js` in `dev/test` takes pictures of bots up close. Needed after any change to `shared/map.js` or `shared/faces.js`.
 - `MAP=1` in front of any test or of `bake.sh` picks the second map. `falls.js` counts falls and leaps there, `views.js` takes pictures from fixed places.
 
 ## Sound

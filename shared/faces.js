@@ -10,8 +10,8 @@ const inside = (x, y, z) => { if (x < -46 || x > 46 || z < -38 || z > 38) return
 const add = (o, u, v, n, b, far) => {
   const U = Math.hypot(...u), V = Math.hypot(...v); if (U < .02 || V < .02) return;
   if (!far) { let open = 0; const nu = Math.min(24, Math.max(3, Math.ceil(U / .7))), nv = Math.min(24, Math.max(3, Math.ceil(V / .7))); for (let i = 0; i < nu && !open; i++) for (let j = 0; j < nv && !open; j++) { const s = (i + .5) / nu, t = (j + .5) / nv, p = [0, 1, 2].map(k => o[k] + u[k] * s + v[k] * t + n[k] * .03); if (!inside(...p) && Math.abs(p[0]) < 45.9 && Math.abs(p[2]) < 37.9) open = 1; } if (!open) return; }
-  const top = Math.max(o[1], o[1] + u[1], o[1] + v[1]), den = far ? 0 : b.den || (top > 9 ? 2 : b.mat === 4 ? 5 : 7);
-  faces.push({ o, u, v, n, U, V, mat: b.mat, tint: b.tint, far: far ? 1 : 0, w: far ? 1 : Math.max(2, Math.min(480, Math.ceil(U * den) + 1)), h: far ? 1 : Math.max(2, Math.min(480, Math.ceil(V * den) + 1)), car: b.car ? 1 : 0, low: top < .01 && n[1] < .5 || top < -.01 ? 1 : 0 }); // low: below street level, so never seen in the wet road
+  const top = Math.max(o[1], o[1] + u[1], o[1] + v[1]), den = far ? 0 : b.den || (top > 9 ? 2.5 : b.mat === 4 ? 8 : 9);
+  faces.push({ o, u, v, n, U, V, mat: b.mat, tint: b.tint, far: far ? 1 : 0, w: far ? 1 : Math.max(2, Math.min(800, Math.ceil(U * den) + 1)), h: far ? 1 : Math.max(2, Math.min(800, Math.ceil(V * den) + 1)), car: b.car ? 1 : 0, low: top < .01 && n[1] < .5 || top < -.01 ? 1 : 0 }); // low: below street level, so never seen in the wet road
 };
 for (const b of MAP.boxes) {
   const { x0, y0, z0, x1, y1, z1 } = b, X = x1 - x0, Y = y1 - y0, Z = z1 - z0; if (b.car) continue; // cars get their own model
