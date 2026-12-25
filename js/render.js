@@ -287,7 +287,7 @@ let nl = 0; GFX.lightsBegin = () => { nl = U.uNL.value = 0; for (let i = 0; i < 
 // who casts a shadow right now: the nearest few, and yourself
 const casters = c => { let n = 0; const S = typeof GAME !== 'undefined' && GAME.on && GAME.s, put = (x, y, z, k) => U.uCap.value[n++].set(x, y, z, k), F = !S && typeof GAME !== 'undefined' && GAME.looks?.on && GAME.looks.at; if (F) put(F.x, F.y, F.z, .85); if (S) { if (S.alive && S.P && !GAME.film) put(S.P.x, S.P.y, S.P.z, .75); const L = []; for (const r of S.bots.values()) if (r.g.visible) L.push([r.g.position, r.g.position.distanceToSquared(c)]); L.sort((a, b) => a[1] - b[1]); for (const [p, d] of L) { if (n >= (GAME.touch ? 4 : 8) || d > 1600) break; put(p.x, p.y, p.z, .85); } } U.uCapN.value = n; };
 // draws everything once while the loading bar is still up. A shader or model that first shows up in a fight would stop the picture for a moment
-const warm = () => {
+const warm = () => { GAME.gunReady();
   const off = [], T = new THREE.Group(), R = GFX.WARM.map(k => new GFX.Robot(T, 0, k)), all = s => s.traverse(m => { if (!m.visible) { off.push(m); m.visible = true; } }), c = GFX.cam; for (const g of GFX.worldGuns()) { const m = new THREE.Mesh(g, R[0].gm); m.frustumCulled = false; T.add(m); } for (const r of R) for (const g of r.geo) { const m = new THREE.Mesh(g, r.m); m.frustumCulled = false; T.add(m); }
   GFX.scene.add(T); all(GFX.scene); all(GFX.vscene); c.position.set(...MAP.env); c.rotation.set(0, 0, 0); try { GFX.frame(); } catch { } GFX.scene.remove(T); R.forEach(r => r.dispose()); for (const m of off) m.visible = false; GFX.post.fresh = 1;
 };
