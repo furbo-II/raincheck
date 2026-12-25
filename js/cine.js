@@ -28,7 +28,7 @@ const podium = list => {
   const b = new GFX.Build(); b.part = 0; b.push(s.x, s.y, s.z, 0, s.a, 0); const col = [[1.5, 1.1, .35], [.75, .95, 1.3], [1.25, .6, .3]];
   P.forEach(([x, h], i) => { if (!list[i]) return; b.box(x, h / 2, 0, 1.1, h, 1.0, [.085, .08, .10], -1, .03); b.box(x, h - .02, .505, 1.02, .03, .02, col[i], 1); b.box(x, h - .02, -.505, 1.02, .03, .02, col[i], 1); for (let n = 0; n <= 2 - i; n++) b.box(x + (n - (2 - i) / 2) * .14, h * .45, .505, .06, .14, .012, col[i], 1); }); b.pop();
   const g = b.geo(), n = g.getAttribute('position').count; g.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const m = new THREE.Mesh(g, GFX.mat.wreck); m.frustumCulled = false; m.renderOrder = 1; root.add(m);
-  list.slice(0, 3).forEach((p, i) => { const r = new GFX.Robot(root, GAME.s.o.teams ? p.tm : p.c, p.id), [x, h] = P[i]; r.at = [s.x + cs * x, s.y + h, s.z - sn * x]; r.edge(null); now.robots.push(r); const e = line('div', '', 'who'); const t = document.createElement('b'), u = document.createElement('span'); t.textContent = p.n; t.style.color = GFX.css(GFX.COLORS[(GAME.s.o.teams ? p.tm : p.c) % 8]); u.textContent = `${p.s} points`; e.append(t, u); r.tag = e; });
+  list.slice(0, 3).forEach((p, i) => { const r = new GFX.Robot(root, GAME.s.o.teams ? p.tm : p.c, GFX.lookOf(p.id)), [x, h] = P[i]; r.at = [s.x + cs * x, s.y + h, s.z - sn * x]; r.edge(null); r.cl = 1; now.robots.push(r); const e = line('div', '', 'who'); const t = document.createElement('b'), u = document.createElement('span'); t.textContent = p.n; t.style.color = GFX.css(GFX.COLORS[(GAME.s.o.teams ? p.tm : p.c) % 8]); u.textContent = `${p.s} points`; e.append(t, u); r.tag = e; });
   line('b', GAME.s.result, 'win');
 };
 const confetti = (s, dt) => { const S = GAME.s; if (Math.random() > dt * 26) return; const c = [[1, .25, .6], [.2, .85, 1], [1, .75, .2], [.4, 1, .5]][Math.random() * 4 | 0]; S.parts.push({ x: s.x + rnd(-3, 3), y: s.y + rnd(3.2, 4.4), z: s.z + rnd(-3, 3), vx: rnd(-.5, .5), vy: rnd(-.8, 0), vz: rnd(-.5, .5), l: 3, L: .5, s: rnd(.025, .05), c, g: .5, k: 0, i: 1.3 }); };
@@ -49,7 +49,7 @@ GAME.cine = {
   // after the world has been placed: robots on the podium instead of the ones on the map
   world(dt) {
     if (!now || now.kind !== 'podium') return; for (const r of GAME.s.bots.values()) r.g.visible = false; const c = now, s = c.s;
-    c.robots.forEach((r, i) => { r.pose(...r.at, s.a + Math.PI, i ? .02 : .10 + .05 * Math.sin(c.t * 1.7), 0, 0, 1, i === 0 ? 0 : i === 1 ? 1 : 2, dt, 0); from.set(r.at[0], r.at[1] - .04, r.at[2]).project(GFX.cam); r.tag.style.transform = `translate(${((from.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - from.y) / 2 * innerHeight + 34).toFixed(1)}px) translateX(-50%)`; });
+    c.robots.forEach((r, i) => { r.pose(...r.at, s.a + Math.PI, i ? .02 : .10 + .05 * Math.sin(c.t * 1.7), 0, 0, 1, i === 0 ? 0 : i === 1 ? 1 : 2, dt, 0); r.cloak(c.t < 1.7 - i * .5 || c.t < .7, dt); from.set(r.at[0], r.at[1] - .04, r.at[2]).project(GFX.cam); r.tag.style.transform = `translate(${((from.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - from.y) / 2 * innerHeight + 34).toFixed(1)}px) translateX(-50%)`; });
   },
   lights() {
     if (now?.kind !== 'podium') return; const s = now.s; GFX.light(s.x + Math.sin(s.a) * 2.4, s.y + 3, s.z + Math.cos(s.a) * 2.4, 9, [1, .92, .82], 5); GFX.light(s.x - Math.sin(s.a) * 1.6, s.y + 2.4, s.z - Math.cos(s.a) * 1.6, 6, [1, .25, .6], 6);
