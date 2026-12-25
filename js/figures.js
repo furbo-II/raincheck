@@ -71,10 +71,13 @@ const KIT = [[OUTFIT, HEADS, ARMOUR, ARMS, BACK], [SHELL, SKULL, EXTRA, LIMB, RE
 const pick = (l, n) => l[n % l.length], wears = look => { const [o, h, p, a, b] = KIT[look & 1].map((l, i) => pick(l, look >> (1 + i * 3) & 7)), k = o[1].k; return { o: o[1], list: [...(k ? [k, ...['L', 'R'].filter(s => !a[2].includes(s)).map(s => k + '_' + s)] : []), ...o[1].x, ...h[1], ...p[1], ...a[1], ...b[1]] }; };
 const made = new Map();
 const model = look => {
-  const { list } = wears(look), key = list.join(); let G = made.get(key); if (G) return G; let n = 0; const c = [0, 0, 0]; for (const k of list) { const p = D.pieces[k]; n += p.v[1]; p.i.forEach((q, i) => { c[i] += q[1]; }); }
+  const { list } = wears(look), key = list.join(); let G = made.get(key); if (G) { made.delete(key); made.set(key, G); return G; } let n = 0; const c = [0, 0, 0]; for (const k of list) { const p = D.pieces[k]; n += p.v[1]; p.i.forEach((q, i) => { c[i] += q[1]; }); }
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), T = new Float32Array(n * 3), bi = new Uint8Array(n * 4), bw = new Uint8Array(n * 4), I = c.map(q => new Uint16Array(q)), at = [0, 0, 0]; let v = 0;
   for (const k of list) { const { v: [o, m], i } = D.pieces[k]; for (let q = 0; q < m * 3; q++) { P[v * 3 + q] = D.pos[o * 3 + q] / 16000; N[v * 3 + q] = D.nor[o * 3 + q] / 127; } for (let q = 0; q < m; q++) { T[(v + q) * 3] = D.uv[(o + q) * 2] / 65535; T[(v + q) * 3 + 1] = D.uv[(o + q) * 2 + 1] / 65535; T[(v + q) * 3 + 2] = D.lay[o + q]; } bi.set(D.bi.subarray(o * 4, (o + m) * 4), v * 4); bw.set(D.bw.subarray(o * 4, (o + m) * 4), v * 4); i.forEach(([a, l], j) => { for (let q = 0; q < l; q++) I[j][at[j]++] = D.idx[a + q] + v; }); v += m; }
-  const A = [['position', P, 3], ['normal', N, 3], ['aT', T, 3], ['aB', bi, 4], ['aW', bw, 4, true]].map(([k, d, s, z]) => [k, new THREE.BufferAttribute(d, s, !!z)]); G = I.map(ix => { const g = new THREE.BufferGeometry(); for (const [k, a] of A) g.setAttribute(k, a); g.setIndex(new THREE.BufferAttribute(ix, 1)); return g; }); made.set(key, G); return G;
+  const A = [['position', P, 3], ['normal', N, 3], ['aT', T, 3], ['aB', bi, 4], ['aW', bw, 4, true]].map(([k, d, s, z]) => [k, new THREE.BufferAttribute(d, s, !!z)]); G = I.map(ix => { const g = new THREE.BufferGeometry(); for (const [k, a] of A) g.setAttribute(k, a); g.setIndex(new THREE.BufferAttribute(ix, 1)); return g; }); made.set(key, G);
+  // hundreds of combinations are possible and each takes about 2 MB, so the ones not seen for longest go when nobody wears them
+  if (made.size > 22) for (const [k, q] of made) { if (made.size <= 16) break; if (q === G || q[0].held || [...GFX.robots].some(r => r.geo === q)) continue; made.delete(k); q[0].gone?.(); for (const g of q) g.dispose(); }
+  return G;
 };
 // ---------- motion
 const SQ = Array.from({ length: 22 }, Q1), SP = V(), FQ = Array.from({ length: 22 }, Q1), FP = Array.from({ length: 22 }, () => V()), qa = Q1(), qd = Q1(), qf = Q1(), va = V(), vb = V(), vd = V(), ve = V(), vf = V();

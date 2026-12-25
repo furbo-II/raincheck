@@ -7,7 +7,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = x => { x = clamp(x, 0
 // value of a list of keys [time, numbers…] at time s, easing in and out of every key
 const track = (K, s) => { if (s <= K[0][0]) return K[0].slice(1); for (let i = 1; i < K.length; i++) if (s < K[i][0]) { const a = K[i - 1], b = K[i], u = sm((s - a[0]) / (b[0] - a[0])); return a.slice(1).map((v, j) => v + (b[j + 1] - v) * u); } return K[K.length - 1].slice(1); };
 const fall = (t, d) => [d[0] * t, d[1] * t - 4.2 * t * t, d[2] * t]; // something let go of
-let F = null, mats = null, mesh = null, skin = -1, body = null, made = new Map();
+let F = null, mats = null, mesh = null, skin = -1, body = null, from = null, made = new Map();
 // ---------- how a hand can lie: [direction of the fingers, direction of the palm]
 let G = null; const grips = () => G ||= { R: F.GR, L: F.GL, V: F.GV, mag: F.hq([.25, -.05, -1], [1, .10, .15]), pull: F.hq([.70, -.05, -.70], [.35, -.92, .10]), cup: F.hq([.45, .10, -.88], [.12, .98, .10]), top: F.hq([.55, -.25, -.80], [.45, -.88, 0]), thrown: F.hq([.10, -.30, -.95], [.30, -.90, .28]), bolt: F.hq([-.45, -.12, -.88], [-.55, -.82, 0]) };
 // ---------- what happens over a reload, in seconds. The sounds in js/audio.js run on the same times
@@ -41,9 +41,9 @@ const HL = { p: V(), q: [0, 0, 0, 1] }, HR = { p: V(), q: [0, 0, 0, 1] };
 // ---------- the arms: every triangle of the figure that hangs on an arm bone
 const ARM = 'clavL,upperL,foreL,handL,twForeL,twUpL,clavR,upperR,foreR,handR,twForeR,twUpR'.split(',').slice(0);
 const armGeo = look => {
-  const src = F.model(look)[0]; let g = made.get(src); if (g) return g; const B = F.B, on = new Set(ARM.filter(n => !n.startsWith('clav')).map(n => B[n])), bi = src.getAttribute('aB').array, bw = src.getAttribute('aW').array, ix = src.index.array, keep = [], arm = v => { let s = 0; for (let k = 0; k < 4; k++) if (on.has(bi[v * 4 + k])) s += bw[v * 4 + k]; return s > 150; };
+  const src = F.model(look)[0]; let g = made.get(src); if (from) from.held = false; from = src; src.held = true; if (g) return g; const B = F.B, on = new Set(ARM.filter(n => !n.startsWith('clav')).map(n => B[n])), bi = src.getAttribute('aB').array, bw = src.getAttribute('aW').array, ix = src.index.array, keep = [], arm = v => { let s = 0; for (let k = 0; k < 4; k++) if (on.has(bi[v * 4 + k])) s += bw[v * 4 + k]; return s > 150; };
   for (let i = 0; i < ix.length; i += 3) if (arm(ix[i]) && arm(ix[i + 1]) && arm(ix[i + 2])) keep.push(ix[i], ix[i + 1], ix[i + 2]);
-  g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(src.attributes)) g.setAttribute(k, a); g.setIndex(keep); made.set(src, g); return g;
+  g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(src.attributes)) g.setAttribute(k, a); g.setIndex(keep); made.set(src, g); const mine = g; src.gone = () => { made.delete(src); mine.dispose(); }; return g;
 };
 const near = FS => FS.replaceAll('uCam-vW', '-vW').replace('textureLod(uEnv,R,', 'textureLod(uEnv,uRot*R,').replaceAll('dyn(vW,n)', 'vec3(0.)').replace('L*=1.05+.55*smoothstep(6.,20.,dist);', 'L=L*1.8+.04; L/=1.+1.1*max(L.r,max(L.g,L.b)); al=min(al,vec3(.34));').replace('c=mix(c,fogIt(c,vW),.5);', '').replace('uniform vec4 uEdge;', 'uniform vec4 uEdge; uniform mat3 uRot;');
 GFX.nearFS = near; GFX.handMat = () => new THREE.ShaderMaterial({ uniforms: {}, vertexShader: GFX.COMMON + GFX.FIG.VS, fragmentShader: GFX.COMMON + near(GFX.FIG.FS) }); // only to have the shader translated early
