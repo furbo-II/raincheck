@@ -55,7 +55,7 @@ void main(){ vec3 t=vec3(vT.xy,floor(vT.z+.5)); vec4 A=texture(uFA,t),M=texture(
  float nv=max(0.,dot(n,v)); vec3 F0=mix(vec3(.042),al,met),F=F0+(max(vec3(1.-ro),F0)-F0)*pow(1.-max(nv,.10),5.)*mix(.45,1.,hard); vec3 env=uEnvOn>.5?textureLod(uEnv,R,ro*6.2).rgb:Lr; float bright=dot(Lr,vec3(.33)),hz=clamp(1.+1.4*dot(R,g),0.,1.); vec3 spec=(env*(.25+1.5*min(bright,1.4))*1.5+Lr*.35*ro)*F*hz*hz;
  vec3 dl=dyn(vW,n); vec3 c=al*(1.-met*.85)*(L*.92+dl)+spec+F0*dl*.6; vec3 kd=vec3(dot(uA[0]-uA[1],vec3(.33)),dot(uA[2]-uA[3],vec3(.33)),dot(uA[4]-uA[5],vec3(.33))); kd=normalize(kd+vec3(0.,.12,0.)); vec3 h=normalize(kd+v); c+=cube(kd)*F*pow(max(0.,dot(n,h)),mix(180.,10.,ro))*mix(4.,.5,ro); c+=al*cube(kd)*max(0.,dot(n,kd))*.55;
  float far=smoothstep(7.,32.,dist),rim=pow(1.-max(0.,dot(g,v)),3.); { float pk=max(c.r,max(c.g,c.b)); if(pk>.75) c*=(.75+(pk-.75)/(1.+(pk-.75)*2.2))/pk; }
- vec3 neon=uTint*uTint; neon/=max(.2,max(neon.r,max(neon.g,neon.b))); c=mix(c,neon*(1.5+1.2*far)*(.8+.3*nv)*(1.-.97*uDead),smoothstep(.35,.65,A.a)); c+=vec3(1.,.62,.32)*(.025+rim*.35)*uHurt; if(uEdge.a>0.) c+=uEdge.rgb*(pow(1.-nv,mix(3.,1.8,far))*(.02+.42*far)+.012*far)*uEdge.a;
+ vec3 neon=uTint*uTint; neon/=max(.2,max(neon.r,max(neon.g,neon.b))); c=mix(c,neon*(1.5+1.2*far)*(.8+.3*nv)*(1.-.97*uDead),smoothstep(.35,.65,A.a)); c+=vec3(1.,.62,.32)*(.02+rim*.24)*uHurt; if(uEdge.a>0.) c+=uEdge.rgb*(pow(1.-nv,mix(3.,1.8,far))*(.02+.42*far)+.012*far)*uEdge.a;
  c=mix(c,fogIt(c,vW),.5);
  if(uGhost>0.){ // optical camouflage: shows what is behind it, bent by the shape of the body, and breaks up in patches
   vec3 e=mat3(viewMatrix)*n; vec2 at=gl_FragCoord.xy/uRes,o=e.xy*vec2(uRes.y/uRes.x,1.)*(.16/(1.+dist*.22))*(1.+.12*sin(vW.y*26.-uTime*5.)); vec3 b=vec3(texture2D(uScene,at+o*.92).r,texture2D(uScene,at+o).g,texture2D(uScene,at+o*1.08).b); b=b*(.93-.16*(1.-nv))+(spec*.10+vec3(.030,.034,.038)*pow(1.-nv,2.5));
@@ -216,7 +216,7 @@ Robot.prototype.fall = function (dx, dz, blast) {
 };
 Robot.prototype.wreck = function (dt, floor, t) {
   const { P, Q, X, Y, G } = this, R = D.bind, h = 1 / 120, u = this.m.uniforms; u.uDead.value = t < .15 ? 0 : t < 1.1 ? Math.random() < t ? 1 : .2 : 1; if (t > 5.8) this.veil(Math.min(1, (t - 5.8) / 1.1)); if (t > 7.1) return false; if (this.rest > .6) return true;
-  this.acc = Math.min(.1, this.acc + dt); let fast = 0;
+  this.hurt = u.uHurt.value = Math.max(0, this.hurt - dt * 7); this.acc = Math.min(.1, this.acc + dt); let fast = 0;
   while (this.acc >= h) { this.acc -= h; const hold = this.droid ? t < .22 ? .9 : .6 * Math.exp(-(t - .22) / .30) : .55 * Math.exp(-t / .16); // a machine locks up first, then tips over stiffly
     for (let i = 0; i < X.length; i++) { const p = X[i], o = Y[i]; for (let k = 0; k < 3; k++) { const v = (p[k] - o[k]) * .9985; o[k] = p[k]; p[k] += v - (k === 1 ? 9.81 * h * h : 0); fast = Math.max(fast, Math.abs(v)); } }
     for (let n = 0; n < 9; n++) { if (n < 3) for (const [a, b, d] of this.H) pull(X[a], X[b], d, d, hold); for (const [a, b, lo, hi] of this.L) pull(X[a], X[b], lo, hi, 1); for (const [a, b, d] of APART) pull(X[a], X[b], d, 99, .7);
