@@ -6,7 +6,13 @@ const { MAP, SIM } = root, MAPS = root.MAPS = [];
 // real lamps are never one pure colour: pull towards white of the same brightness
 const real = (c, k) => { const w = c[0] * .35 + c[1] * .5 + c[2] * .15; return [w * 1.05, w, w * .92].map((v, i) => v + (c[i] - v) * k); };
 // a map is everything in MAP plus: key, name, note, zones, strips and cables (drawn), vents (steam), env (where reflections are taken)
-const addMap = root.addMap = m => { m.id = MAPS.length; for (const q of m.signs) q.col = real(q.col, .62); for (const q of m.lamps) q.col = real(q.col, q.post ? .7 : .34); m.strips = m.strips.map(q => q.map((v, i) => i === 5 ? real(v, .5).map(c => c * .38) : v)); m.solid ??= m.boxes.filter(b => !b.nocol); MAPS.push(m); return m; };
+// Signs: only some have glowing letters, in one of three colours. The others are lit boxes and painted boards, as in any old street.
+// look 0 letters, 1 box, 2 board; ink: colour of the letters on it
+const NEON = [[.42, .88, 1], [1, .70, .42], [1, .30, .56]], BOX = [[[1, .88, .68], [.50, .04, .03]], [[.78, .94, 1], [.03, .10, .26]], [[1, .80, .48], [.26, .07, .02]]], BOARD = [[[.05, .11, .24], [.60, .11, .06]], [[.46, .31, .07], [.18, .06, .025]], [[.44, .40, .32], [.40, .05, .035]], [[.05, .17, .15], [.56, .50, .38]], [[.32, .055, .045], [.62, .52, .32]]];
+const tell = root.signLook = (q, i) => { const icon = q.cell === 7 || q.cell === 8 || q.cell === 10 || q.cell === 13 || q.cell === 31, k = icon ? 0 : [0, 2, 1, 2, 0, 1, 2][i % 7]; q.look = k; if (k) [q.col, q.ink] = k === 1 ? BOX[i % 3] : BOARD[i % 5]; else { const [r, g, b] = q.col, pink = r > g * 1.8 && b > g; q.col = NEON[b > r ? 0 : pink ? (i % 3 ? 0 : 2) : 1]; } if (k === 2) q.pow = .3; return q; };
+// light strips: cyan and orange tell the two sides apart, everything else is plain white
+const calm = c => c[0] < .2 && c[2] > .9 || c[0] > .9 && c[2] < .2 ? c : [.80, .90, 1];
+const addMap = root.addMap = m => { m.id = MAPS.length; m.signs.forEach((q, i) => tell(q, m.pit ? i >> 1 : i)); for (const q of m.lamps) q.col = real(q.col, q.post ? .7 : .22); m.strips = m.strips.map(q => q.map((v, i) => i === 5 ? real(calm(v), .5).map(c => c * .38) : v)); for (const b of m.breakables || []) if (b.k === 'wall') b.col = calm(b.col); m.solid ??= m.boxes.filter(b => !b.nocol); MAPS.push(m); return m; };
 root.useMap = i => {
   const m = MAPS[i] || MAPS[0]; if (MAP.id === m.id) return false;
   for (const k of Object.keys(MAP)) delete MAP[k]; Object.assign(MAP, m); root.BREAKS?.build(); SIM.remap();
@@ -21,5 +27,5 @@ const first = addMap({ ...MAP, key: 'block', name: 'Neon block', note: 'Streets,
   cables: [[-13.8, -9, -9, -28, 9], [10, -27, 14, -13, 10], [-28, 3, -36, 8, 8], [29, 4, 36, -6, 9], [-12, 26, -3, 16, 9]],
   vents: [[-10.6, .02, -5.4], [8.4, .02, 3.2], [-29, .02, -8], [30.4, .02, 6], [-2.6, .02, 21.6], [15.6, .02, -23], [-20, .02, 23.6]], env: [-2, 3.2, 8.4], core: { x: 1.4, y: 0, z: 4.6, wait: [3.5, 4.5] }, gates: [{ x: -33.4, y: 0, z: 8 }, { x: 33.4, y: 0, z: 3 }], light: () => BAKED,
   nav: root.NAV && { ...root.NAV }, faces: root.FACES && { ...root.FACES } });
-Object.assign(MAP, first);
+Object.assign(MAP, first); for (const b of MAP.brk || []) if (b.k === 'wall') b.col = calm(b.col); else if (b.k === 'sign') b.col = MAP.signs[b.sign].col; // these were made before the colours were final
 })(typeof globalThis !== 'undefined' ? globalThis : self);
