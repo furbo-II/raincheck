@@ -8,7 +8,7 @@ First run `ln -sfn .. dev/public` from the repository root. The tests and the ba
 - `node dev/test/play.js /tmp/out 2,6`: plays in headless Chromium and saves pictures. `phone.js /tmp/out` does so with real touch events, `keys.js` checks every key and mouse button.
 - `breaks.js`, `nade.js`, `strike.js`: breakable things, grenades and the orbital strike. `film.js`: opening flight and podium. `long.js`: short matches one after another, watching errors and memory.
 - `start.js`: how long loading takes over a slow line and what is downloaded when; `start.js touch` for a phone, `MBIT=20`, `CPU=2`, `LIST=1`. `cost.js` (or `cost.js touch`): what each part of the picture costs. Pictures are unpacked beside the page in `js/unpack.js`, in the page where that is not possible.
-- `trailer.js`: repeatable film shots, see the top of the file.
+- `trailer.js`: repeatable film shots, see the top of the file. `trailer.js scene NAME out` films a directed scene from `test/shots.js` (bots as actors, see `test/stage.js`); add a step such as 12 for a quick small look.
 - `node dev/test/online.js 2 10`: one host and two guests over WebRTC. Needs the `peer` package in `/tmp/ps/node_modules`.
 - `node dev/test/lost.js`: what happens online when a phone sleeps, a line breaks, the connection service goes or the host leaves. Needs the same package.
 - `node dev/tools/menu.js 0` and `1`: renew the pictures behind the start menu while the game loads, after the street there has changed.
