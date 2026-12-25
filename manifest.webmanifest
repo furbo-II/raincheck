@@ -1,7 +1,7 @@
 {
   "name": "Raincheck",
   "short_name": "Raincheck",
-  "description": "A sci-fi arena shooter in a neon city",
+  "description": "A sci-fi first person shooter in a neon city in the rain",
   "start_url": "./",
   "display": "fullscreen",
   "orientation": "landscape",

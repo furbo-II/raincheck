@@ -78,7 +78,7 @@ TEX.ground = () => {
 };
 // ---- lettering of all signs, 8 x 4 cells: how far each spot is from the edge of a letter, built by dev/tools/signs.js and signs.py
 TEX.signs = async () => {
-  const V = typeof window.V === 'undefined' ? '' : '?v=' + window.V, i = await new Promise(done => { const i = new Image(), t = setTimeout(() => done(null), 15000); i.onload = () => { clearTimeout(t); done(i); }; i.onerror = () => { clearTimeout(t); done(null); }; i.src = 'assets/signs.webp' + V; });
+  const v = typeof V === 'undefined' ? '' : '?v=' + V, i = await new Promise(done => { const i = new Image(), t = setTimeout(() => done(null), 15000); i.onload = () => { clearTimeout(t); done(i); }; i.onerror = () => { clearTimeout(t); done(null); }; i.src = 'assets/signs.webp' + v; });
   const t = i ? new THREE.Texture(i) : new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat); t.format = THREE.RedFormat; t.internalFormat = 'R8'; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.flipY = true; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 };
 }
