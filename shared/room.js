@@ -18,7 +18,7 @@ const NAMES = ['Vex', 'Moth', 'Kilo', 'Juno', 'Rook', 'Static', 'Ember', 'Nyx', 
 const PICK = { health: 14, shield: 22, over: 50 };
 const HEAL = [5, 14]; // seconds without damage before repair starts, points a second
 const DIFF = [ // reaction s, aim error rad, turn rad/s, burst discipline; hit: share of full damage bots do to people; gang: how many bots may go for the same person
-  { react: .55, err: .085, turn: 3.6, fire: .5, dash: .2, hit: .5, gang: 1 }, { react: .32, err: .048, turn: 5.5, fire: .75, dash: .5, hit: .8, gang: 2 }, { react: .18, err: .024, turn: 9, fire: .95, dash: .9, hit: 1, gang: 9 }];
+  { react: .55, err: .1, turn: 3.6, fire: .5, dash: .2, hit: .5, gang: 1 }, { react: .32, err: .053, turn: 5.5, fire: .75, dash: .5, hit: .8, gang: 2 }, { react: .18, err: .024, turn: 9, fire: .95, dash: .9, hit: 1, gang: 9 }];
 const unit = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
 const SKY = { r: 4.4, dmg: 95, direct: 0, knock: 9 };
 const wrap = a => { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a += 6.283185; return a; };
@@ -223,7 +223,8 @@ class Room {
       for (const q of this.pl.values()) if (q.hp > 0 && this.foe(p, q) && q.prot <= 0) { const dx = q.s.x - ex, dz = q.s.z - ez, d = Math.hypot(dx, dz), ang = Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)); const know = q.id === b.tgt || b.hurt === q.id && this.t - b.hurtT < 1.5; if (d > 60 || (!know && ang > 1.15 && d > 5)) continue; if (!SIM.los(ex, ey, ez, q.s.x, q.s.y + 1.45, q.s.z) && !SIM.los(ex, ey, ez, q.s.x, q.s.y + .7, q.s.z)) continue; const v = d + (q.inz ? -8 : 0) + (q.id === b.tgt ? -6 : 0) + (q.s.load ? -18 : 0) + q.hp * .05 + (q.bot || q.id === b.tgt || crowd(q) < D.gang ? 0 : 200); if (v < bd) { bd = v; best = q; } }
       if (best) { if (b.tgt !== best.id) { b.tgt = best.id; b.see = 0; b.ex = (Math.random() - .5) * 6 * D.err; b.ey = (Math.random() - .5) * 4 * D.err; } b.last = { x: best.s.x, y: best.s.y, z: best.s.z, t: this.t }; }
       else if (b.tgt && this.t - (b.last?.t || 0) > .6) b.tgt = null;
-      if (!(b.esc > 0) && (!b.path || b.pi >= b.path.length || this.t > b.re)) {
+      if (best && !s.load && s.g && this.t > (b.hideT || 0) && (s.rel > .5 || p.hp < 45) && D.react < 1) { b.hideT = this.t + 5; const c = this.cover(p, best); if (c) { b.path = c; b.pi = 1; b.stuck = 0; b.hide = b.re = this.t + 1 + Math.random() * .8; } }
+      if (!(b.esc > 0) && !(this.t < b.hide) && (!b.path || b.pi >= b.path.length || this.t > b.re)) {
         let g = null; const low = p.hp < 45 && !s.load, inz = !this.core && inZone(z, s);
         if (low || !s.load && Math.random() < .12) { let dd = low ? 30 : 14; for (const k of this.picks) if (k.at <= 0 && (k.t !== 'health' || p.hp < 80) && (k.t !== 'shield' || p.sh < 40)) { const d = Math.hypot(k.x - s.x, k.z - s.z) + Math.abs(k.y - s.y) * 2; if (d < dd) { dd = d; g = NAV.nearest(k.x, k.y, k.z); } } }
         if (!g && this.core) g = CORE.goal(this, p);
@@ -242,12 +243,12 @@ class Room {
       let e = b.path[b.pi]; let dx = e.n.x - s.x, dz = e.n.z - s.z; const next = b.path[b.pi + 1];
       if (e.k === 3 && b.pi) { const a = b.path[b.pi - 1].n; const pd = MAP.pads.reduce((m, d) => Math.hypot(d.x - a.x, d.z - a.z) < Math.hypot(m.x - a.x, m.z - a.z) ? d : m); if (s.y < 1 && s.g) { dx = pd.x - s.x; dz = pd.z - s.z; } }
       if (Math.hypot(dx, dz) < (next && next.k ? .35 : .65) && Math.abs(e.n.y - s.y) < 1.2) { b.pi++; b.stuck = 0; }
-      const l = Math.hypot(dx, dz) || 1; mx = dx / l; mz = dz / l; if (e.k === 1 && s.g && l < 1.35 && e.n.y > s.y + .4) keys |= K.JUMP;
+      const l = Math.hypot(dx, dz) || 1; mx = dx / l; mz = dz / l; if ((e.k === 1 || e.k === 4 && s.g) && tgt) mx = mz = 0; else if (e.k === 1 && s.g && l < 1.35 && e.n.y > s.y + .4) keys |= K.JUMP;
       if (e.k === 3 && !s.g) { mx *= Math.min(1, l * .4); mz *= Math.min(1, l * .4); if (l < .5) mx = mz = 0; }
-      b.stuck += DT; if (b.stuck > 1.6) { keys |= K.JUMP; if (b.stuck > 2.4) { b.path = null; b.stuck = 0; if (b.sx !== undefined && Math.hypot(s.x - b.sx, s.z - b.sz) < 1.5) { b.esc = .5 + Math.random() * .7; b.ea = Math.random() * 6.3; } b.sx = s.x; b.sz = s.z; } } wantYaw = Math.atan2(-mx || -1e-6, -mz || -1e-6);
-      if (e.k === 4 && s.g && !SIM.floor(s.x + mx * .5, s.y, s.z + mz * .5, 1)) keys |= K.JUMP;
+      b.stuck += DT; if (b.stuck > 1.6) { if (!tgt) keys |= K.JUMP; if (b.stuck > 2.4) { b.path = null; b.stuck = 0; if (b.sx !== undefined && Math.hypot(s.x - b.sx, s.z - b.sz) < 1.5) { b.esc = .5 + Math.random() * .7; b.ea = Math.random() * 6.3; } b.sx = s.x; b.sz = s.z; } } wantYaw = Math.atan2(-mx || -1e-6, -mz || -1e-6);
+      if (e.k === 4 && s.g && !tgt && !SIM.floor(s.x + mx * .5, s.y, s.z + mz * .5, 1)) keys |= K.JUMP;
     }
-    if (b.esc > 0) { b.esc -= DT; mx = Math.sin(b.ea); mz = Math.cos(b.ea); if (s.g && Math.random() < .04) keys |= K.JUMP; } // stuck twice in one place, or no way to walk from here: a few steps anywhere
+    if (b.esc > 0) { b.esc -= DT; mx = Math.sin(b.ea); mz = Math.cos(b.ea); if (s.g && !tgt && Math.random() < .01) keys |= K.JUMP; } // stuck twice in one place, or no way to walk from here: a few steps anywhere
     const px = mx, pz = mz;
     if (tgt) {
       const dx = tgt.s.x - ex, dz = tgt.s.z - ez, d = Math.hypot(dx, dz), W = WEAPONS[s.w]; b.see += DT; b.wt = (b.wt || 0) - DT;
@@ -257,24 +258,33 @@ class Room {
       wantYaw = Math.atan2(-tx, -tz) + b.ex; wantP = Math.atan2(ty, hd) + b.ey; if (b.bomb && !b.bomb.st && b.trait > .75 - D.fire * .6 && !W.proj) { const bx = b.bomb.x - ex, bz = b.bomb.z - ez; wantYaw = Math.atan2(-bx, -bz) + b.ex * .5; wantP = Math.atan2(b.bomb.y - ey, Math.hypot(bx, bz)) + b.ey * .5; }
       b.nt = (b.nt ?? 4 + Math.random() * 8) - DT; if (b.nt <= 0 && s.gc <= 0 && d > 9 && d < 21 && b.see > D.react && Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)) < .15) { const a = this.lob(s, ex, ey, ez, tgt.s, Math.atan2(-dx, -dz)); if (a === null) b.nt = .7; else { b.nt = [26, 10, 5][this.o.diff] + Math.random() * 10; keys |= K.NADE; wantP = b.pitch = a; wantYaw = b.yaw = Math.atan2(-dx, -dz); } }
       const off = Math.abs(wrap(wantYaw - b.yaw)) + Math.abs(wantP - b.pitch);
-      if (b.see > D.react && off < Math.max(.05, .7 / Math.max(d, 1)) && s.rel <= 0) { b.burst = (b.burst || 0) - DT; if (b.burst < -.35 / D.fire * (1.2 - D.fire)) b.burst = .25 + Math.random() * .6; if (b.burst > 0 || !W.auto) if (!(W.proj && d < 3.5)) keys |= K.FIRE; }
-      b.st -= DT; if (b.st <= 0) { b.st = .3 + Math.random() * .7; b.strafe = Math.random() < .5 ? 1 : -1; if (s.g && Math.random() < .22) keys |= K.JUMP; if (Math.random() < .16 * D.dash) keys |= K.DASH; }
-      if (d < 22) { const sx = -dz / (d || 1) * b.strafe, sz = dx / (d || 1) * b.strafe, onway = b.path && b.path[b.pi] && b.path[b.pi].k; const kf = onway === 4 ? 0 : onway ? .15 : s.load ? .3 : .75; const nx = mx * (1 - kf) + sx * kf, nz = mz * (1 - kf) + sz * kf; if (!SIM.hitBox(s.x + nx * .8, s.y + .55, s.z + nz * .8, .3, 1.2)) { mx = nx; mz = nz; b.stuck = Math.max(0, b.stuck - DT * .6); } else b.strafe *= -1; }
-    } else { b.w = this.o.only !== undefined ? this.o.only : b.w; if (s.g && b.path && b.path.length - b.pi > 9 && s.dashCd <= 0 && Math.random() < .012 * D.dash) keys |= K.DASH; if (s.ammo[s.w] < WEAPONS[s.w].mag * .5 && s.rel <= 0) keys |= K.RELOAD; }
-    if (b.run) { const dx = s.x - b.run.x, dz = s.z - b.run.z, l = Math.hypot(dx, dz) || 1, bx = dx / l, bz = dz / l; for (const a of [0, .8, -.8, 1.5, -1.5]) { const c = Math.cos(a), t = Math.sin(a), nx = bx * c - bz * t, nz = bx * t + bz * c; if (!SIM.hitBox(s.x + nx, s.y + .55, s.z + nz, .3, 1.2)) { mx = nx; mz = nz; break; } } if (s.dashCd <= 0 && l < 5 && Math.random() < .1 * D.dash) keys |= K.DASH; }
+      if (b.see > D.react && off < Math.max(.05, .7 / Math.max(d, 1)) && s.rel <= 0) { b.burst = (b.burst || 0) - DT; if (b.burst < -.35 / D.fire * (1.2 - D.fire)) b.burst = .25 + Math.random() * .6; if (b.burst > 0 || !W.auto) if (!(W.proj && d < 3.5) && s.g) keys |= K.FIRE; }
+      b.st -= DT; if (b.st <= 0) { b.st = .5 + Math.random() * .9; b.strafe = Math.random() < .2 ? 0 : Math.random() < .5 ? 1 : -1; if (Math.random() < .05 * D.dash) keys |= K.DASH; }
+      if (d < 22) { const sx = -dz / (d || 1) * b.strafe, sz = dx / (d || 1) * b.strafe, onway = b.path && b.path[b.pi] && b.path[b.pi].k; const kf = onway === 4 && !s.g ? 0 : this.t < b.hide ? .1 : onway ? .15 : s.load ? .3 : .75; const nx = mx * (1 - kf) + sx * kf, nz = mz * (1 - kf) + sz * kf; if (!SIM.hitBox(s.x + nx * .8, s.y + .55, s.z + nz * .8, .3, 1.2)) { mx = nx; mz = nz; b.stuck = Math.max(0, b.stuck - DT * .6); } else b.strafe *= -1; }
+    } else { b.w = this.o.only !== undefined ? this.o.only : b.w; if (s.ammo[s.w] < WEAPONS[s.w].mag * .5 && s.rel <= 0) keys |= K.RELOAD; }
+    if (b.run) { const dx = s.x - b.run.x, dz = s.z - b.run.z, l = Math.hypot(dx, dz) || 1, bx = dx / l, bz = dz / l; for (const a of [0, .8, -.8, 1.5, -1.5]) { const c = Math.cos(a), t = Math.sin(a), nx = bx * c - bz * t, nz = bx * t + bz * c; if (!SIM.hitBox(s.x + nx, s.y + .55, s.z + nz, .3, 1.2)) { mx = nx; mz = nz; break; } } if (s.dashCd <= 0 && l < 5 && Math.random() < .06 * D.dash) keys |= K.DASH; }
     if (MAP.pit) [mx, mz, keys] = this.mind(p, mx, mz, px, pz, keys);
     const tr = D.turn * DT * (tgt ? 1 : .8), dy = wrap(wantYaw - b.yaw); b.yaw = wrap(b.yaw + Math.max(-tr, Math.min(tr, dy * .22))); b.pitch += Math.max(-tr, Math.min(tr, (wantP - b.pitch) * .2));
     const f = -Math.sin(b.yaw) * mx - Math.cos(b.yaw) * mz, r = Math.cos(b.yaw) * mx - Math.sin(b.yaw) * mz; if (f > .38) keys |= K.F; if (f < -.38) keys |= K.B; if (r > .38) keys |= K.R; if (r < -.38) keys |= K.L;
     keys &= ~(s.lb & (K.JUMP | K.DASH | K.NADE));
     return { seq: ++b.seq, b: keys, m: MAP.pit ? SIM.stick(r, f) : 0, yaw: b.yaw, pitch: b.pitch, w: b.w, t: 0 };
   }
+  // the closest spot a few steps away that the enemy cannot see
+  cover(p, q) {
+    const a = NAV.start(p.s.x, p.s.y, p.s.z), from = new Map([[a, null]]), l = [a]; if (!a) return null;
+    for (let i = 0; i < l.length && i < 90; i++) {
+      const n = l[i]; if (i && !SIM.los(q.s.x, q.s.y + EYE, q.s.z, n.x, n.y + 1.3, n.z)) { const out = []; for (let m = n; m; m = from.get(m)) out.push({ n: m, k: 0 }); return out.reverse(); }
+      for (const [m, , k] of n.l) if (!k && !from.has(m)) { from.set(m, n); l.push(m); }
+    }
+    return null;
+  }
   // keep a bot away from the edge: first its wish, then its way, then back to safe ground
   mind(p, mx, mz, px, pz, keys) {
     const s = p.s, b = p.bot, e = b.path && b.path[b.pi], ok = (x, z, d) => SIM.floor(s.x + x * d + s.vx * .1, s.y, s.z + z * d + s.vz * .1, 6);
-    if (e && e.k === 4) return [px, pz, keys & ~K.DASH]; if (keys & K.DASH && !ok(mx, mz, 3.6)) keys &= ~K.DASH;
+    if (e && e.k === 4 && !(s.g && b.tgt)) return [px, pz, keys & ~K.DASH]; if (keys & K.DASH && !ok(mx, mz, 3.6)) keys &= ~K.DASH;
     if (s.g) { if (ok(mx, mz, .7)) return [mx, mz, keys]; keys &= ~K.JUMP; if ((px || pz) && ok(px, pz, .6)) return [px, pz, keys]; }
     else if (e && e.k === 3 || ok(mx, mz, 1.2) && ok(0, 0, 0)) return [mx, mz, keys];
-    const n = NAV.nearest(s.x, s.y, s.z); if (!n) return [0, 0, keys]; if (!s.g && s.vy < -1 && s.jumps < 2 && !SIM.floor(s.x, s.y, s.z, 6)) keys |= K.JUMP; const dx = n.x - s.x, dz = n.z - s.z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l, keys];
+    const n = NAV.nearest(s.x, s.y, s.z); if (!n) return [0, 0, keys]; if (!s.g && s.vy < -1 && !SIM.floor(s.x, s.y, s.z, 6)) keys |= K.DASH; const dx = n.x - s.x, dz = n.z - s.z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l, keys];
   }
 }
 root.Room = Room; root.ZONES = ZONES; root.inZone = inZone; root.zoneNodes = zoneNodes;
