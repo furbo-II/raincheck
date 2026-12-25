@@ -6,7 +6,11 @@ const { MAP, SIM } = root, MAPS = root.MAPS = [];
 // real lamps are never one pure colour: pull towards white of the same brightness
 const real = (c, k) => { const w = c[0] * .35 + c[1] * .5 + c[2] * .15; return [w * 1.05, w, w * .92].map((v, i) => v + (c[i] - v) * k); };
 // a map is everything in MAP plus: key, name, note, zones, strips and cables (drawn), vents (steam), env (where reflections are taken)
-const addMap = root.addMap = m => { m.id = MAPS.length; for (const q of m.signs) q.col = real(q.col, .62); for (const q of m.lamps) q.col = real(q.col, q.post ? .7 : .34); m.strips = m.strips.map(q => q.map((v, i) => i === 5 ? real(v, .5).map(c => c * .38) : v)); m.solid ??= m.boxes.filter(b => !b.nocol); MAPS.push(m); return m; };
+// Signs: only some have glowing letters, in one of three colours. The others are lit boxes and painted boards, as in any old street.
+// look 0 letters, 1 box, 2 board; ink: colour of the letters on it
+const NEON = [[.42, .88, 1], [1, .70, .42], [1, .30, .56]], BOX = [[[1, .88, .68], [.50, .04, .03]], [[.78, .94, 1], [.03, .10, .26]], [[1, .80, .48], [.26, .07, .02]]], BOARD = [[[.05, .11, .24], [.60, .11, .06]], [[.46, .31, .07], [.18, .06, .025]], [[.44, .40, .32], [.40, .05, .035]], [[.05, .17, .15], [.56, .50, .38]], [[.32, .055, .045], [.62, .52, .32]]];
+const tell = root.signLook = (q, i) => { const icon = q.cell === 7 || q.cell === 8 || q.cell === 10 || q.cell === 13 || q.cell === 31, k = icon ? 0 : [0, 2, 1, 2, 0, 1, 2][i % 7]; q.look = k; if (k) [q.col, q.ink] = k === 1 ? BOX[i % 3] : BOARD[i % 5]; else { const [r, g, b] = q.col, pink = r > g * 1.8 && b > g; q.col = NEON[b > r ? 0 : pink ? (i % 3 ? 0 : 2) : 1]; } if (k === 2) q.pow = .3; return q; };
+const addMap = root.addMap = m => { m.id = MAPS.length; m.signs.forEach((q, i) => tell(q, m.pit ? i >> 1 : i)); for (const q of m.lamps) q.col = real(q.col, q.post ? .7 : .34); m.strips = m.strips.map(q => q.map((v, i) => i === 5 ? real(v, .5).map(c => c * .38) : v)); m.solid ??= m.boxes.filter(b => !b.nocol); MAPS.push(m); return m; };
 root.useMap = i => {
   const m = MAPS[i] || MAPS[0]; if (MAP.id === m.id) return false;
   for (const k of Object.keys(MAP)) delete MAP[k]; Object.assign(MAP, m); root.BREAKS?.build(); SIM.remap();
