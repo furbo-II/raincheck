@@ -16,6 +16,7 @@ const THEN = { fire1: ['pump', .30], fire2: ['bolt', .42] }, BIG = { fire1: .5, 
 const bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
 const decode = (c, s) => new Promise((ok, no) => { const p = c.decodeAudioData(bytes(s), ok, no); p?.catch(() => { }); });
 SND.ready = (async () => {
+  if (typeof GFX !== 'undefined') await Promise.race([GFX.arrived, new Promise(q => setTimeout(q, 15000))]); // pictures first: nobody hears anything before the menu is there
   if (typeof SOUNDS === 'undefined') await new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'assets/sounds.js?v=' + V; e.onload = ok; e.onerror = no; document.head.append(e); });
   const C = window.OfflineAudioContext || window.webkitOfflineAudioContext, c = new C(1, 1, 44100);
   for (const n in SOUNDS) { const l = []; for (const s of SOUNDS[n]) try { const b = await decode(c, s), d = b.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .004) i++; l.push({ b, o: Math.max(0, i / b.sampleRate - .001) }); } catch { } if (l.length) B[n] = l; delete SOUNDS[n]; } // the format adds a little silence in front, which a shot must not wait for
