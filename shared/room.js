@@ -14,6 +14,8 @@ const ZONES = [
 ];
 const ZTIME = 45, NEXT = 10, inZone = (z, p) => p.x > z.x0 && p.x < z.x1 && p.z > z.z0 && p.z < z.z1 && p.y > z.y0 && p.y < z.y1;
 const zoneNodes = () => { for (const z of ZONES) z.nodes ??= NAV.reach.filter(n => inZone(z, n) && n.x > z.x0 + .8 && n.x < z.x1 - .8 && n.z > z.z0 + .8 && n.z < z.z1 - .8); }; zoneNodes();
+// what a figure looks like: one number of 16 bits. Bit 0 is the body, 0 a fighter and 1 a droid, then five kinds of gear with 3 bits each (outfit, head, armour, arms, back), each taken modulo what the figures have. A bot always looks the same, people choose
+const LOOK = { of: name => { let h = 2166136261; for (const c of String(name)) h = Math.imul(h ^ c.codePointAt(0), 16777619); return ((h >>> 16) ^ h) & 0xffff; }, get: (v, i) => i ? v >> (i * 3 - 2) & 7 : v & 1, set: (v, i, n) => i ? v & ~(7 << (i * 3 - 2)) | (n & 7) << (i * 3 - 2) : v & ~1 | n & 1, ok: v => Number.isInteger(v) && v >= 0 && v < 65536 };
 const NAMES = ['Vex', 'Moth', 'Kilo', 'Juno', 'Rook', 'Static', 'Ember', 'Nyx', 'Ghost', 'Pixel', 'Echo', 'Sable'];
 const PICK = { health: 14, shield: 22, over: 50 };
 const HEAL = [5, 14]; // seconds without damage before repair starts, points a second
@@ -38,26 +40,27 @@ class Room {
   pickZone() { let n; do n = Math.floor(Math.random() * ZONES.length); while (n === this.zi || n === this.zp); return n; }
   all(m, not) { for (const p of this.pl.values()) if (!p.bot && p.id !== not) this.send(p.id, m); }
   // ---- joining and leaving
-  add(name, bot) {
+  add(name, bot, look) {
     const used = new Set([...this.pl.values()].map(p => p.col)); let col = 0; while (used.has(col)) col++;
-    const p = { id: this.nid++, name, bot: bot || null, col, s: SIM.newPlayer(), hp: 0, sh: 0, dead: 0, resp: .1, prot: 0, over: 0, score: 0, kills: 0, deaths: 0, cap: 0, streak: 0, multi: 0, lastK: -9, q: [], ack: 0, hist: [], budget: 12, still: 0, sx: 0, sz: 0, seen: 0, idle: 0, dmgBy: new Map() };
+    const p = { id: this.nid++, name, look: LOOK.ok(look) ? look : LOOK.of(name), bot: bot || null, col, s: SIM.newPlayer(), hp: 0, sh: 0, dead: 0, resp: .1, prot: 0, over: 0, score: 0, kills: 0, deaths: 0, cap: 0, streak: 0, multi: 0, lastK: -9, q: [], ack: 0, hist: [], budget: 12, still: 0, sx: 0, sz: 0, seen: 0, idle: 0, dmgBy: new Map() };
     let a = 0, b = 0; for (const q of this.pl.values()) q.team ? b++ : a++; p.team = a <= b ? 0 : 1; this.pl.set(p.id, p); return p;
   }
-  join(name) {
+  join(name, look) {
     const humans = [...this.pl.values()].filter(p => !p.bot).length; if (humans >= this.o.max) return null;
     if (this.pl.size >= this.o.max) { const men = t => this.o.teams ? [...this.pl.values()].filter(p => !p.bot && p.team === t).length * 1e4 : 0, rank = p => men(p.team) + p.score + (this.core && this.core.by === p.id ? 1e6 : 0), b = [...this.pl.values()].filter(p => p.bot).sort((a, b) => rank(a) - rank(b))[0]; // in teams: from the side with fewer people
       if (b) this.remove(b.id); }
-    const p = this.add(String(name || 'Runner').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 14).trim() || 'Runner'); this.fill();
+    const p = this.add(String(name || 'Runner').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 14).trim() || 'Runner', null, look); this.fill();
     this.send(p.id, { k: 'welcome', id: p.id, o: this.o, ps: this.roster(), z: this.zone(), left: this.left, state: this.state, t: this.t }); this.all({ k: 'ps', ps: this.roster() }, p.id); this.all({ k: 'msg', s: p.name + ' joined' }, p.id); return p.id;
   }
   remove(id) { const p = this.pl.get(id); if (!p) return; if (this.core) CORE.drop(this, p); this.pl.delete(id); if (this.zo === id) this.zo = 0; this.all({ k: 'ps', ps: this.roster() }); }
   leave(id) { const p = this.pl.get(id); if (!p) return; this.remove(id); this.all({ k: 'msg', s: p.name + ' left' }); this.fill(); this.all({ k: 'ps', ps: this.roster() }); }
   fill() {
     const bots = [...this.pl.values()].filter(p => p.bot); const want = this.o.bots ? this.o.max : 0;
-    while (this.pl.size < want) { const used = new Set([...this.pl.values()].map(p => p.name)); const name = NAMES.filter(n => !used.has(n)).sort(() => Math.random() - .5)[0]; this.add(name, { think: 0, path: null, pi: 0, tgt: null, see: 0, yaw: 0, pitch: 0, ex: 0, ey: 0, strafe: 1, st: 0, w: 0, stuck: 0, lx: 0, lz: 0, trait: Math.random(), hunt: 0, seq: 0 }); }
+    while (this.pl.size < want) { const used = new Set([...this.pl.values()].map(p => p.name)); const name = NAMES.filter(n => !used.has(n)).sort(() => Math.random() - .5)[0]; this.add(name, { think: 0, path: null, pi: 0, tgt: null, see: 0, yaw: 0, pitch: 0, ex: 0, ey: 0, strafe: 1, st: 0, w: 0, stuck: 0, lx: 0, lz: 0, trait: Math.random(), hunt: 0, seq: 0 }, LOOK.set(LOOK.of(name), 0, NAMES.indexOf(name))); } // as many fighters as droids
     if (!this.o.bots) bots.forEach(b => this.pl.delete(b.id));
   }
-  roster() { return [...this.pl.values()].map(p => ({ id: p.id, n: p.name, b: p.bot ? 1 : 0, c: p.col, tm: p.team, s: Math.floor(p.score), k: p.kills, d: p.deaths, z: Math.floor(p.cap) })); }
+  // in team matches one side are the fighters and the other the droids, so that the shape alone tells them apart
+  roster() { return [...this.pl.values()].map(p => ({ id: p.id, n: p.name, b: p.bot ? 1 : 0, c: p.col, l: this.o.teams ? LOOK.set(p.look, 0, p.team) : p.look, tm: p.team, s: Math.floor(p.score), k: p.kills, d: p.deaths, z: Math.floor(p.cap) })); }
   zone() { return { i: this.zi, n: this.zt < NEXT ? this.zn : -1, t: +this.zt.toFixed(1), s: this.zs, o: this.zo }; }
   input(id, cmds) {
     const p = this.pl.get(id); if (!p || !Array.isArray(cmds)) return;
@@ -291,5 +294,5 @@ class Room {
     const n = NAV.nearest(s.x, s.y, s.z); if (!n) return [0, 0, keys]; if (!s.g && s.vy < -1 && !SIM.floor(s.x, s.y, s.z, 6)) keys |= K.DASH; const dx = n.x - s.x, dz = n.z - s.z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l, keys];
   }
 }
-root.Room = Room; root.ZONES = ZONES; root.inZone = inZone; root.zoneNodes = zoneNodes;
+root.Room = Room; root.LOOK = LOOK; root.ZONES = ZONES; root.inZone = inZone; root.zoneNodes = zoneNodes;
 })(typeof globalThis !== 'undefined' ? globalThis : self);
