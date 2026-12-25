@@ -64,7 +64,7 @@ const FIGV = `attribute float aK; uniform vec4 uFig; uniform vec3 uFigT; varying
  float r1=h21(vec2(floor(uTime*7.),floor(p.y*3.1))),slip=step(.985,r1)*(h21(vec2(floor(uTime*7.),2.))-.5)*1.1; p.x+=slip; float a=uFigT.x+sin(uTime*.11)*.16,c=cos(a),s=sin(a); vec3 w=vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s)*uFig.w+uFig.xyz; vN=vec3(normal.x*c+normal.z*s,normal.y,normal.z*c-normal.x*s); vK=aK; vW=w; w.y*=uFlip; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`, FIGU = { uFig: { value: new THREE.Vector4(0, 0, 0, 1) }, uFigT: { value: new THREE.Vector3() } };
 GFX.mk('figureZ', 'invariant gl_Position;' + FIGV, 'void main(){ gl_FragColor=vec4(0.); }', { colorWrite: false }, FIGU);
 GFX.mk('figure', 'invariant gl_Position;' + FIGV, `varying vec3 vW,vN,vQ; flat varying float vK; uniform vec4 uFig;` + HAZE + `
-void main(){ vec3 d=uCam-vW; float l=length(d); vec3 v=d/l,n=normalize(vN); float nv=clamp(abs(dot(n,v)),0.,1.),rim=pow(1.-nv,2.2); float skin=step(.5,vK)*step(vK,1.5),hair=step(1.5,vK)*step(vK,2.5),eye=step(3.5,vK);
+void main(){ vec3 d=uCam-vW; float l=length(d); vec3 v=d/l,n=normalize(vN); float nv=clamp(abs(dot(n,v)),0.,1.),rim=pow(max(0.,1.-nv),2.2); float skin=step(.5,vK)*step(vK,1.5),hair=step(1.5,vK)*step(vK,2.5),eye=step(3.5,vK);
  vec3 key=normalize(vec3(.45,.35,.82)),cy=vec3(.36,.90,1.),pale=vec3(.80,.97,1.); float lit=.5+.5*dot(n,key); lit*=lit;
  float w=max(fwidth(vQ.y*9.),.002),scan=mix(.62,1.12,cov(vQ.y*9.-uTime*.35,.18,.86,w)),dots=mix(1.,.82+.36*cov(vQ.x*9.,.2,.8,w),.6); // drawn in lines, like a screen
  vec3 c=cy*(.035+rim*.62+lit*.17); if(skin>.5) c=mix(cy,pale,.55)*(.05+lit*.50+rim*.34); if(hair>.5) c=mix(cy,pale,.25)*(.05+rim*.55+lit*.12)*(.6+.8*step(.5,fract(vQ.x*13.+vQ.y))); if(eye>.5) c=vK>4.5?cy*.10:pale*.42;
