@@ -11,9 +11,20 @@ const end = () => { if (!now) return; if (root) { for (const r of now.robots) r.
 const line = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; el.append(e); return e; };
 
 // ---------- before the match. The match itself waits, so this only runs when nobody else is in it
+// a low glide with a clear view across the map: tries arcs around the middle and keeps the one that sees furthest and never comes close to anything
+const glide = (lx, lz) => {
+  let best = null, top = -1e9; const free = (x, y, z, dx, dz, dy) => { const l = Math.hypot(dx, dy, dz), h = SIM.ray(x, y, z, dx / l, dy / l, dz / l, 40); return h ? h.t : 40; };
+  for (let i = 0; i < 24; i++) for (const w of [.55, -.55]) for (const y of [5.6, 7]) for (const f of [.92, .7]) {
+    const spot = k => { const a = i * Math.PI / 12 + w * k, r = f * (1 - k * .25); return [Math.sin(a) * MAP.W * r, y - k * .9, Math.cos(a) * MAP.D * r]; }; let q = 0;
+    for (let n = 0; n <= 6 && q > -1e8; n++) { const [x, Y, z] = spot(n / 6); if (SIM.hitBox(x, Y - 1, z, 1, 2) || MAP.brk.some(b => b.k === 'drop' && Math.hypot(b.x - x, b.z - z) < 7)) { q = -1e9; break; }
+      const a = Math.atan2(lx - x, lz - z); for (const o of [-.6, -.3, 0, .3, .6]) for (const p of [-.16, 0]) { const t = free(x, Y, z, Math.sin(a + o), Math.cos(a + o), p); q += Math.min(t, 26) - (t < 5 ? (5 - t) * 14 : 0); } }
+    if (q > top) { top = q; best = spot; }
+  }
+  return best;
+};
 const intro = () => {
-  const P = GAME.s.P, core = GAME.core.on(), M = MAP.core, z = core ? { x0: M.x, x1: M.x, z0: M.z, z1: M.z } : ZONES[GAME.s.zone.i ?? GAME.s.zone.n], X = Math.min(24, MAP.W / 2 - 8), Z = Math.min(20, MAP.D / 2 - 8), s = P.x > 0 ? 1 : -1, q = P.z > 0 ? 1 : -1;
-  begin({ kind: 'intro', len: 4.3, a: V3(-s * X, 15, -q * Z), b: V3(-s * X * .35 - q * 5, 11.5, -q * Z * .1), c: V3(P.x, P.y + 1.62, P.z), la: V3((z.x0 + z.x1) / 2, 1, (z.z0 + z.z1) / 2), robots: [] });
+  const P = GAME.s.P, core = GAME.core.on(), M = MAP.core, z = core ? { x0: M.x, x1: M.x, z0: M.z, z1: M.z } : ZONES[GAME.s.zone.i ?? GAME.s.zone.n], lx = (z.x0 + z.x1) / 4, lz = (z.z0 + z.z1) / 4, way = glide(lx, lz);
+  begin({ kind: 'intro', len: 4.3, way, b: V3(...way(1)), c: V3(P.x, P.y + 1.62, P.z), la: V3(lx, 4.2, lz), robots: [], cut: !!SIM.ray(P.x, P.y + 1.7, P.z, 0, 1, 0, 9) }); // under a roof there is no way down for the camera: fade to black instead
   line('b', MAP.name); line('span', core ? 'Two teams, one core. Carry it into the other team\'s gate' : GAME.s.o.teams ? 'Two teams. Hold the zone together' : 'Every player for themselves. Hold the zone alone to score');
 };
 
@@ -39,9 +50,10 @@ GAME.cine = {
   frame(dt) {
     if (!now) return false; const c = now, C = GFX.cam; c.t += dt; if (c.t >= c.len) { end(); return false; }
     if (c.kind === 'intro') {
-      const dive = .75, k = Math.min(1, c.t / (c.len - dive)), d = Math.max(0, (c.t - c.len + dive) / dive), e = d * d * d; eye.lerpVectors(c.a, c.b, ease(k) * .85 + k * .15); at.copy(c.la);
-      if (d > 0) { eye.lerp(from.set(mix(c.b.x, c.c.x, .85), c.b.y, mix(c.b.z, c.c.z, .85)), Math.min(1, d * 1.6) * .9).lerp(c.c, e); const { yaw, pitch } = GAME.s, q = Math.cos(pitch); dir.set(-Math.sin(yaw) * q, Math.sin(pitch), -Math.cos(yaw) * q); to.copy(c.c).addScaledVector(dir, 12); at.lerp(to, ease(Math.min(1, d * 1.05))); if (!c.whoosh) { c.whoosh = 1; SND.play('dash'); el.classList.add('out'); } }
-      C.position.copy(eye); C.up.set(0, 1, 0); C.lookAt(at); C.fov = 58 + 34 * e;
+      const dive = .75, k = Math.min(1, c.t / (c.len - dive)), d = Math.max(0, (c.t - c.len + dive) / dive), e = d * d * d; eye.set(...c.way(ease(k) * .5 + k * .5)); at.copy(c.la);
+      if (d > 0 && c.cut) { if (!c.whoosh) { c.whoosh = 1; SND.play('dash'); el.classList.add('cut'); } }
+      else if (d > 0) { eye.lerp(from.set(mix(c.b.x, c.c.x, .85), Math.max(c.b.y, c.c.y + 7), mix(c.b.z, c.c.z, .85)), Math.min(1, d * 1.6) * .9).lerp(c.c, e); const { yaw, pitch } = GAME.s, q = Math.cos(pitch); dir.set(-Math.sin(yaw) * q, Math.sin(pitch), -Math.cos(yaw) * q); to.copy(c.c).addScaledVector(dir, 12); at.lerp(to, ease(Math.min(1, d * 1.05))); if (!c.whoosh) { c.whoosh = 1; SND.play('dash'); el.classList.add('out'); } }
+      C.position.copy(eye); C.up.set(0, 1, 0); C.lookAt(at); C.fov = 58 + (c.cut ? 0 : 34 * e);
     } else {
       const s = c.s, k = ease(Math.min(1, c.t / 3.2)), r = Math.min(s.free - .4, mix(6.4, 4.7, k)), a = s.a + mix(-.42, .10, k) + Math.sin(c.t * .35) * .07; C.position.set(s.x + Math.sin(a) * r, s.y + mix(2.7, 1.55, k), s.z + Math.cos(a) * r); C.up.set(0, 1, 0); C.lookAt(s.x, s.y + 1.28, s.z); C.fov = C.aspect < 1 ? 78 : 50; confetti(s, dt);
     }
