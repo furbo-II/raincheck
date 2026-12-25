@@ -6,10 +6,11 @@ const SND = { vol: .8, mus: .5 };
 let A = null, fx, bus, verb, duck, rain, wind, score, fury = 0, poll = 0, roof = 0, wet = 1, play = 0; const ear = { x: 0, y: 0, z: 0, yaw: 0 }, B = {}, last = {}, voices = new Set();
 const R = (a, b) => a + Math.random() * (b - a);
 // loudness of each sound next to you
-const L = { fire0: .9, fire1: 1.3, fire2: 1.45, fire3: .8, tail0: .36, tail1: .5, tail2: .7, tailx: .55, blast: 1.5, boom: 1.3, strike: .5, thunder: .5, creak: .8, clang: 1, rubble: .8, crack: .5, glass: .65, crate: .7, zap: .4, burn: .6, toss: .4, clink: .4, ric: .42, whiz: .5, hit: .5, head: .5, kill: .62, hurt: .7, die: .6, step: .5, jump: .3, land: .5, dash: .42, djump: .36, pad: .5, reload0: .5, reload1: .5, reload2: .55, reload3: .5, pump: .5, bolt: .5, dry: .4, sw: .4, health: .45, shield: .45, over: .45, zone: .28, cnew: .3, ctake: .4, calarm: .25, cdrop: .35, goal: .5, goalx: .5, win: .42, lose: .42, warn: .25, tick: .3, ui: .3 };
+const L = { fire0: .9, fire1: 1.3, fire2: 1.45, fire3: .8, tail0: .36, tail1: .5, tail2: .7, tailx: .55, blast: 1.5, boom: 1.3, strike: .5, thunder: .5, creak: .8, clang: 1, rubble: .8, crack: .5, glass: .65, crate: .7, zap: .4, burn: .6, toss: .4, clink: .4, ric: .42, whiz: .5, hit: .5, head: .5, kill: .62, hurt: .7, die: .6, step: .5, jump: .3, land: .5, dash: .42, djump: .36, pad: .5, reload0: .5, reload1: .5, reload2: .55, reload3: .5, pump: .5, bolt: .5, dry: .4, sw: .4, health: .45, shield: .45, over: .45, zone: .28, cnew: .3, ctake: .4, calarm: .25, cdrop: .35, goal: .5, goalx: .5, win: .42, lose: .42, warn: .25, tick: .3, ui: .3,
+  tankstep: .65, tanklock: .6, tankgun: 1.35, tankrocket: 1.1, tankleap: 1.2, tankland: 1.7, tankvent: .7, tankping: .65, tankweak: 1.1, tankdown: 1, tankboom: 1.7, tankarrive: .42 };
 // how far a sound carries (metres until it has lost half its level), what follows it, and the least gap between two of a kind
-const FAR = { fire0: 13, fire1: 15, fire2: 20, fire3: 11, blast: 24, boom: 17, clang: 18, strike: 20, creak: 12, step: 4.5, clink: 5, ric: 6, sw: 4, reload0: 4 }, TAIL = { fire0: 'tail0', fire1: 'tail1', fire2: 'tail2', fire3: 'tail1', boom: 'tail1', blast: 'tailx', clang: 'tailx' }, GAP = { blast: .07, boom: .05, glass: .05, ric: .06, rubble: .06, crate: .05, zap: .06, clink: .05, hit: .03 };
-const THEN = { fire1: ['pump', .30], fire2: ['bolt', .42] }, BIG = { fire1: .5, fire2: .6, fire3: .4, blast: .75, boom: .6, clang: .6 };
+const FAR = { fire0: 13, fire1: 15, fire2: 20, fire3: 11, blast: 24, boom: 17, clang: 18, strike: 20, creak: 12, step: 4.5, clink: 5, ric: 6, sw: 4, reload0: 4, tankstep: 14, tanklock: 24, tankgun: 22, tankrocket: 20, tankleap: 16, tankland: 26, tankvent: 12, tankping: 9, tankweak: 14, tankdown: 26, tankboom: 36 }, TAIL = { fire0: 'tail0', fire1: 'tail1', fire2: 'tail2', fire3: 'tail1', boom: 'tail1', blast: 'tailx', clang: 'tailx', tankboom: 'tailx' }, GAP = { blast: .07, boom: .05, glass: .05, ric: .06, rubble: .06, crate: .05, zap: .06, clink: .05, hit: .03, tankstep: .06, tankgun: .04, tankping: .05 };
+const THEN = { fire1: ['pump', .30], fire2: ['bolt', .42] }, BIG = { fire1: .5, fire2: .6, fire3: .4, blast: .75, boom: .6, clang: .6, tankgun: .3, tankland: .6, tankboom: .8 };
 
 // ---------- loading. decoded ahead of the first touch, because a phone only lets sound start then
 const bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
@@ -42,7 +43,7 @@ SND.ear = (x, y, z, yaw) => { ear.x = x; ear.y = y; ear.z = z; ear.yaw = yaw; };
 SND.heat = h => { if (h > .75) fury = Math.min(12, fury + 1); }; // hits you give and take, and explosions right next to you
 SND.tick = dt => { if (!A) return; fury *= Math.exp(-dt / 6); if ((poll -= dt) < 0) { poll = .3; const r = SND.roof?.() ? 1 : 0, p = SND.mood?.().on ? 1 : 0; if (r !== roof || p !== play) { roof = r; play = p; air(); } cue(); } };
 
-// ---------- music. a quiet track for each place. a driven one takes over while you are in a real fight and near the end, and leaves again before it wears out.
+// ---------- music. a quiet track for each place. a driven one takes over while you are in a real fight, against the boss and near the end, and leaves again before it wears out.
 // all run at 100 beats a minute and change on the bar. a track that comes back goes on with its next phrase
 const MUSIC = 1.9, BAR = 2.4, LOOP = { menu: 3686377 / 48000, streets: 3686377 / 48000, roofs: 7372777 / 48000, fight: 5529576 / 48000 }, tape = {}, at = {}; let on = null, since = 0;
 const fetchTape = n => tape[n] ??= (async () => { // a lower sample rate halves the memory, which phones are short of, and the tracks have next to nothing up there
@@ -51,7 +52,7 @@ const fetchTape = n => tape[n] ??= (async () => { // a lower sample rate halves 
 })().catch(() => { setTimeout(() => { delete tape[n]; }, 60000); }); // no connection: try again later
 const cue = () => {
   if (!A || !(SND.mus > 0)) return; const m = SND.mood?.() || {}, t = A.currentTime, d = t - since, base = !m.on ? 'menu' : m.roofs ? 'roofs' : 'streets';
-  let want = m.end ? '' : m.on && (m.late || (on?.n === 'fight' ? d < BAR * 16 || fury > 2 && d < BAR * 32 : fury > 5 && d > BAR * 16)) ? 'fight' : base;
+  let want = m.end ? '' : m.on && (m.late || m.boss || (on?.n === 'fight' ? d < BAR * 16 || fury > 2 && d < BAR * 32 : fury > 5 && d > BAR * 16)) ? 'fight' : base;
   if (want) { fetchTape(want); if (m.on) fetchTape('fight'); if (!tape[want].b) { if (on?.n === 'menu' && m.on) want = ''; else return; } } if ((on?.n || '') === want) return;
   const swap = on && want && m.on && on.n !== 'menu', step = want === 'fight' ? BAR : BAR * 4, go = swap ? on.t + Math.ceil((t + .1 - on.t) / step) * step : t + .05, len = swap ? BAR : 1.2; since = go;
   if (on) { const q = on; at[q.n] = (q.p + go - q.t) % LOOP[q.n]; q.g.gain.cancelScheduledValues(go); q.g.gain.setTargetAtTime(0, go, len / 3); q.s.stop(go + len * 3); q.s.onended = () => q.g.disconnect(); on = null; }
