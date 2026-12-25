@@ -3,8 +3,10 @@
 // the collision grid, bot navigation, zones and light map layout. Those are kept, so going back to a map is quick.
 (root => {
 const { MAP, SIM } = root, MAPS = root.MAPS = [];
+// real lamps are never one pure colour: pull towards white of the same brightness
+const real = (c, k) => { const w = c[0] * .35 + c[1] * .5 + c[2] * .15; return [w * 1.05, w, w * .92].map((v, i) => v + (c[i] - v) * k); };
 // a map is everything in MAP plus: key, name, note, zones, strips and cables (drawn), vents (steam), env (where reflections are taken)
-const addMap = root.addMap = m => { m.id = MAPS.length; m.solid ??= m.boxes.filter(b => !b.nocol); MAPS.push(m); return m; };
+const addMap = root.addMap = m => { m.id = MAPS.length; for (const q of m.signs) q.col = real(q.col, .62); for (const q of m.lamps) q.col = real(q.col, q.post ? .7 : .34); m.strips = m.strips.map(q => q.map((v, i) => i === 5 ? real(v, .5).map(c => c * .38) : v)); m.solid ??= m.boxes.filter(b => !b.nocol); MAPS.push(m); return m; };
 root.useMap = i => {
   const m = MAPS[i] || MAPS[0]; if (MAP.id === m.id) return false;
   for (const k of Object.keys(MAP)) delete MAP[k]; Object.assign(MAP, m); root.BREAKS?.build(); SIM.remap();
