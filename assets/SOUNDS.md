@@ -29,3 +29,13 @@ All recordings are CC0 (public domain). Credit is not required, but deserved:
 - Ñado: https://freesound.org/people/%C3%91ado/sounds/843101/
 
 `dev/tools/sounds.py` layers and masters them into `sounds.js`.
+
+## Music
+
+By Tsorthan Grove, also CC0:
+
+- Menu, "Tension": https://opengameart.org/content/tension-0
+- Neon block and fights, "Electric City" parts 1 and 2: https://opengameart.org/content/electric-city
+- High roofs, "Streets" from "Background Drones Vol. 2": https://opengameart.org/content/background-drones-vol-2
+
+`dev/tools/music.py` masters the loops into `assets/music`.
