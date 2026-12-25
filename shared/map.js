@@ -158,6 +158,6 @@ for (const [x, z, r, n, col] of [[3, -7, 1, 3, CYAN], [11, 4.5, 1, 4, ORG], [-12
 for (const [x, z, r, col] of [[-1, 8, 1, [.42, .10, .05]], [15.5, -3, 1, [.05, .22, .34]], [-20.5, -1, 1, [.36, .24, .04]]]) breakables.push({ k: 'drop', x, z, r, col });
 
 // small round lights: monument hologram, jump pads
-const orbs = [{ x: 0, y: 4.2, z: 0, col: CYAN, pow: 26 }, ...pads.map(p => ({ x: p.x, y: .5, z: p.z, col: GRN, pow: 2.6 }))];
+const orbs = [{ x: 0, y: 4.2, z: 0, col: CYAN, pow: 26 }, ...pads.map(p => ({ x: p.x, y: .5, z: p.z, col: [1, .5, .16], pow: .9 }))];
 root.MAP = { breakables, orbs, W, D, UP, MAT, boxes, ramps, pads, pickups, spawns, signs, lamps, props, solid: boxes.filter(b => !b.nocol) };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
