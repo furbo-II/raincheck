@@ -44,8 +44,9 @@ const COYOTE = .1, BUFFER = .13;
 // Feet on the ground: a jump is about a metre high and there is only one. Landing costs a moment and some speed, so hopping is slower than running, and shots from the air scatter.
 // Running forward without shooting or aiming turns into a sprint by itself.
 const WALK = 6.2, SPRINT = 8.4, JUMPV = 7.1, SETTLE = .26, GRAB = 1.75, PULL = 5.2, AIRY = .085, SHAKY = .03;
-// already squeezed against the side of a ramp: moving away from it is always allowed
-const leaves = (p, ax, o) => { const r = onRamp(p.x, p.z, HW * .6), m = r && (r[ax + '0'] + r[ax + '1']) / 2; return !r || Math.abs(p[ax] - m) > Math.abs(o - m); };
+// already squeezed against the side of a ramp (dropped from it onto a ledge): every step is allowed that does not go deeper in, so also along it
+const inRamp = (x, z) => { const m = HW * .6, r = onRamp(x, z, m); return r ? Math.min(x - r.x0, r.x1 - x, z - r.z0, r.z1 - z) + m : 0; };
+const leaves = (p, ax, o) => inRamp(p.x, p.z) <= (ax === 'x' ? inRamp(o, p.z) : inRamp(p.x, o)) + 1e-9;
 // something came to rest where a player stands: move them to the closest free spot
 const unstick = p => { for (let d = .1; d <= 1.6; d += .1) { for (let i = 0; i < 8; i++) { const x = p.x + Math.cos(i * Math.PI / 4) * d, z = p.z + Math.sin(i * Math.PI / 4) * d; if (!hitBox(x, p.y, z)) { p.x = x; p.z = z; return; } } if (!hitBox(p.x, p.y + d, p.z)) { p.y += d; return; } } };
 // advance one command; returns bit flags for sound and effects
