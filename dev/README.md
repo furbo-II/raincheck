@@ -13,6 +13,13 @@ First run `ln -sfn .. dev/public` from the repository root. The tests and the ba
 - `dev/tools/bake.sh 2`: rebuilds `assets/baked.js`: light on every surface, its main direction, probes for moving things and the light in the air. Signs, lamps and strips get their real-world colours in `shared/maps.js`; how strongly they shine is in `dev/tools/dump.js`. `faces.js` in `dev/test` takes pictures of bots up close. Needed after any change to `shared/map.js` or `shared/faces.js`.
 - `MAP=1` in front of any test or of `bake.sh` picks the second map. `falls.js` counts falls and leaps there, `views.js` takes pictures from fixed places.
 
+## The city around the maps
+
+- `js/skyline.js`: towers, elevated roads with moving lights and the giant figure of light. `PLAN` holds what each map gets: height of the ground, places of the roads and the figure, and `clear`, the corridors that stay free so the figure can be seen. The windows are drawn by the shader and blurred by how large a pixel is, so far towers don't flicker.
+- `js/flats.js`: what hangs on the houses: window cages, washing, tin roofs, pipes, signs on steel arms, boards on the roofs (`TOPS`), wires, marks of rust and rain. Nothing here can be touched, so it is only drawn, and the lowest picture quality leaves it out.
+- Colours of signs: `NEON`, `BOX`, `BOARD` in `shared/maps.js`. Only three neon colours, and most signs are painted boards or lit boxes. A sign is a cell of `assets/signs.webp`; `dev/tools/signs.js` lists them.
+- `python3 dev/tools/figure.py <folder>` rebuilds `assets/figure.js`. Sources and licences: `assets/SOURCES.md`.
+
 ## Sound
 
 `js/audio.js` places sounds in the world, `assets/sounds.js` holds them. `python3 dev/tools/sounds.py <folder>` rebuilds the file from CC0 recordings: the folder needs the npm packages `@adatechnology/game-audio@0.16.10`, `game-sound-effects@0.2.5` and `@fastmotion/sfx@0.7.0`, each fetched with `npm pack` and unpacked into `_adatechnology_game-audio`, `game-sound-effects` and `_fastmotion_sfx`. It refuses recordings from the first package that are not CC0. Needs Python with numpy, scipy, librosa and soundfile, and ffmpeg.

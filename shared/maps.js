@@ -12,7 +12,7 @@ const NEON = [[.42, .88, 1], [1, .70, .42], [1, .30, .56]], BOX = [[[1, .88, .68
 const tell = root.signLook = (q, i) => { const icon = q.cell === 7 || q.cell === 8 || q.cell === 10 || q.cell === 13 || q.cell === 31, k = icon ? 0 : [0, 2, 1, 2, 0, 1, 2][i % 7]; q.look = k; if (k) [q.col, q.ink] = k === 1 ? BOX[i % 3] : BOARD[i % 5]; else { const [r, g, b] = q.col, pink = r > g * 1.8 && b > g; q.col = NEON[b > r ? 0 : pink ? (i % 3 ? 0 : 2) : 1]; } if (k === 2) q.pow = .3; return q; };
 // light strips: cyan and orange tell the two sides apart, everything else is plain white
 const calm = c => c[0] < .2 && c[2] > .9 || c[0] > .9 && c[2] < .2 ? c : [.80, .90, 1];
-const addMap = root.addMap = m => { m.id = MAPS.length; m.signs.forEach((q, i) => tell(q, m.pit ? i >> 1 : i)); for (const q of m.lamps) q.col = real(q.col, q.post ? .7 : .34); m.strips = m.strips.map(q => q.map((v, i) => i === 5 ? real(calm(v), .5).map(c => c * .38) : v)); m.solid ??= m.boxes.filter(b => !b.nocol); MAPS.push(m); return m; };
+const addMap = root.addMap = m => { m.id = MAPS.length; m.signs.forEach((q, i) => tell(q, m.pit ? i >> 1 : i)); for (const q of m.lamps) q.col = real(q.col, q.post ? .7 : .34); m.strips = m.strips.map(q => q.map((v, i) => i === 5 ? real(calm(v), .5).map(c => c * .38) : v)); for (const b of m.breakables || []) if (b.k === 'wall') b.col = calm(b.col); m.solid ??= m.boxes.filter(b => !b.nocol); MAPS.push(m); return m; };
 root.useMap = i => {
   const m = MAPS[i] || MAPS[0]; if (MAP.id === m.id) return false;
   for (const k of Object.keys(MAP)) delete MAP[k]; Object.assign(MAP, m); root.BREAKS?.build(); SIM.remap();
