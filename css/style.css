@@ -62,7 +62,7 @@ html.touch #tip{bottom:auto;top:calc(72px + var(--t));max-width:min(420px,52vw);
 /* icons */
 #touch .tb svg{width:54%;height:54%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}#touch .tb{overflow:hidden;background:radial-gradient(circle at 50% 35%,rgba(84,88,96,.34),rgba(11,12,14,.56));border:1.5px solid rgba(243,240,255,.38)}#touch #t-fire{border-color:rgba(230,190,120,.75);background:radial-gradient(circle at 50% 35%,rgba(214,160,74,.40),rgba(70,10,45,.52))}
 #touch .tb.wait{color:rgba(243,240,255,.45)}#touch .tb.wait::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent calc((1 - var(--c)) * 360deg),rgba(6,7,8,.62) 0)}
-#arms img{height:20px;width:66px;object-fit:contain;vertical-align:middle;opacity:.6;margin-right:8px}#arms .on img{opacity:1;filter:drop-shadow(0 0 5px var(--pink))}html.touch #arms span{display:none}html.touch #arms img{height:26px;width:60px;margin:0}html.touch #arms div{border-bottom:2px solid transparent}html.touch #arms .on{background:rgba(214,160,74,.30);border-bottom-color:var(--pink)}
+#arms img{height:20px;width:66px;object-fit:contain;vertical-align:middle;opacity:.6;margin-right:8px}#arms .on img{opacity:1}html.touch #arms span{display:none}html.touch #arms img{height:26px;width:60px;margin:0}html.touch #arms div{border-bottom:2px solid transparent}html.touch #arms .on{background:rgba(214,160,74,.30);border-bottom-color:var(--pink)}
 #nade{left:340px;bottom:62px;width:90px;height:22px}#nade u{display:block;height:3px;background:var(--dim)}#nade.on u{background:var(--hot)}#nade span{font-size:14px;color:var(--dim)}#nade.on span{color:var(--hot)}html.touch #nade{display:none}@media(max-width:1000px){#nade{left:250px}}
 html.touch #feed{right:auto;left:calc(86px + var(--l,0px));top:calc(140px + var(--t,0px));text-align:left;align-items:flex-start}
 /* camera sequences */
@@ -128,3 +128,6 @@ html.touch #boss i{height:5px;margin:3px 0 2px}
 #menu:has(#figure:not([hidden])){background:linear-gradient(90deg,rgba(9,10,12,.86),rgba(9,10,12,.45) 40%,rgba(9,10,12,0) 60%)}
 @media(max-height:480px) and (orientation:landscape){#home #more{grid-column:2;grid-row:4;align-self:start;justify-self:start;margin:0}#home #more button{padding-block:6px}#menu #figure{width:min(380px,46vw);justify-content:flex-start}}
 @media(orientation:portrait){#menu:has(#figure:not([hidden])){background:linear-gradient(rgba(9,10,12,0) 34%,rgba(9,10,12,.88) 54%)}#menu #figure{justify-content:flex-end;padding-top:46vh}#figure h2{font-size:40px}}
+
+/* the big announcements stay below the tank's health bar */
+#hud:has(#boss:not([hidden])) #call{top:max(26%,196px)}html.touch #hud:has(#boss:not([hidden])) #call{top:calc(122px + var(--t))}

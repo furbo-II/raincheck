@@ -231,6 +231,8 @@ Robot.prototype.wreck = function (dt, floor, t) {
     if (i < 2) { qm(Q[e], Q[L.b], W[i]); this.twists(i ? 'R' : 'L'); } else { qm(Q[e], F[i + 1], O[i + 1]); qm(Q[e + 1], Q[e], W[i + 2]); sub(va, R[e + 1], R[e]); add(P[e + 1], P[e], qr(vb, Q[e], va)); } }
   sub(m1, X[16], X[17]); half(m2, X[16], X[17]); sub(m2, m2, X[18]); cross(m3, m2, m1); nrm(m3); frame(G.q, m3, m2); add(G.p, X[18], qr(vb, G.q, [0, .11, 0])); this.show(this.w, this.g.position.x, this.g.position.y + floor, this.g.position.z); u.uFeet.value = -99; return true;
 };
+// for the arms of the held weapon, js/hands.js
+GFX.FIG = { get bind() { return D.bind; }, get B() { return B; }, get REST() { return REST; }, model, wears, uniforms: figU, pictures: FU, VS, FS, GR, GL, GV, HOLD, hq, ql };
 GFX.Robot = Robot; GFX.WARM = [0, 2, 4, 1]; GFX.LOOKS = KIT.map(k => k.map(l => l.map(q => q[0])));
 // A look is one number: bit 0 human or droid, then three bits each for outfit, head, armour, arms, back
 GFX.lookOf = id => (id * 5 % OUTFIT.length) << 1 | (id * 7 % 6) << 4;

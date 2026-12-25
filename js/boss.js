@@ -21,7 +21,7 @@ const B = GAME.boss = {
   msg: m => {
     const s = S(), me = s.me, F = GAME.fx, p = [m.x, m.y, m.z];
     if (m.e === 'come') { K.say('Spider tank inbound', 'Every hit on it gives points', WARN); SND.play('tankarrive'); }
-    else if (m.e === 'here') { K.say('It is here', 'Weak spots: the lenses in front, the flaps at the back when they open', WARN); }
+    else if (m.e === 'here') { /* its bar and the line below say the rest */ }
     else if (m.e === 'ring') rings.push({ ...m, T: m.t, big: 1 });
     else if (m.e === 'volley') m.l.forEach(([x, y, z, t], i) => { rings.push({ x, y, z, r: m.r, t, T: t }); rockets.push({ x, y, z, t: -i * .07, T: t, i }); });
     else if (m.e === 'bang') WRECK.fireball(m.x, m.y + .2, m.z, 0);

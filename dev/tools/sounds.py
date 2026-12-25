@@ -93,10 +93,10 @@ put('tail0', tail(a('rifle_5_56_far_03'), 1.1, 1.0, .5, 3), kbps=80)
 put('tail1', tail(pitch(a('shotgun_12_far_03'), .85), 1.6, 1.5, .6, 4), kbps=80)
 put('tail2', tail(pitch(a('sniper_338_300wm_far_04'), .8), 2.4, 2.3, .8, 5), kbps=80)
 
-# ---------- the mechanism. times follow the reload times in shared/sim.js
+# ---------- the mechanism. times follow the reload times in shared/sim.js and the hands in js/hands.js
 def parts(*ls, sec): return limit(fade(mix(*[(norm(sat(norm(bell(lp(hp(x, 120), 7500, 1), 650, 4, .7)), 2.5)), g, t) for x, g, t in ls]), sec, .08) * .9, .85)
 put('reload0', parts((a('mag_out_medium_01'), .7, .06), (a('mag_seat_medium_02'), .9, .62), (a('charging_handle_pull_medium_03'), .8, 1.02), (a('charging_handle_release_medium_02'), .9, 1.24), sec=1.45))
-put('reload1', parts((a('shell_insert_heavy_06'), .8, .08), (a('shell_insert_heavy_02'), .75, .42), (a('shell_insert_heavy_07'), .8, .82), (a('pump_back_heavy_02'), .9, 1.2), (a('pump_forward_heavy_01'), 1, 1.42), sec=1.7))
+put('reload1', parts((a('shell_insert_heavy_06'), .8, .30), (a('shell_insert_heavy_02'), .75, .62), (a('shell_insert_heavy_07'), .8, .94), (a('pump_back_heavy_02'), .9, 1.2), (a('pump_forward_heavy_01'), 1, 1.42), sec=1.7))
 put('reload2', parts((a('bolt_lift_medium_02'), .7, .05), (a('bolt_pull_heavy_01'), .8, .3), (a('mag_seat_heavy_01'), .95, .85), (a('bolt_push_heavy_01'), .9, 1.4), (a('bolt_lock_medium_03'), .8, 1.68), sec=2.0))
 put('reload3', parts((a('breech_open_01'), .8, .05), (a('grenade_load_01'), .8, .7), (a('breech_close_heavy_01'), 1, 1.35), sec=1.9))
 put('pump', parts((a('pump_back_heavy_02'), .8, 0), (a('pump_forward_heavy_01'), .9, .17), sec=.42))
