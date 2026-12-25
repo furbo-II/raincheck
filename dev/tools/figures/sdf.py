@@ -91,7 +91,7 @@ class Atlas:
             k*=.94
         for i,q in enumerate(s.parts): m,ix,uv=A.get_mesh(i) if hasattr(A,'get_mesh') else A[i]; q['m']=m; q['ix']=ix; q['uv']=uv*np.array([A.width,A.height])/s.S if uv.max()<=1.0001 else uv/s.S; q['n']=q['n0'][m]
         print('atlas fill %.2f, %.1f mm per pixel'%(k,1000/po.texels_per_unit))
-    def bake(s,C,A,N,ink):
+    def bake(s,C,A,N,ink,spread=True):
         """fills colour, light mask and (normal x, normal y, roughness, metal)"""
         S=s.S; done=np.zeros((S,S),bool)
         for q in s.parts:
@@ -101,7 +101,7 @@ class Atlas:
                 if abs(dt)<1e-9: continue
                 w=np.linalg.solve(M,(x-T[2]).T).T; w=np.concatenate([w,1-w.sum(1,keepdims=True)],1); e=1.6/np.sqrt(abs(dt)); o=(w>-min(e,.8)).all(1)
                 if o.any(): X.append(x[o]-.5); w=np.clip(w[o],0,1); W.append(w/w.sum(1,keepdims=True)); K.append(np.full(o.sum(),k))
-            X=np.vstack(X).astype(int); W=np.vstack(W); K=np.concatenate(K); flat=X[:,1]*S+X[:,0]; _,first=np.unique(flat,return_index=True); X,W,K=X[first],W[first],K[first]; F=q['ix'][K]; pos=(P[F]*W[...,None]).sum(1); nor=(NN[F]*W[...,None]).sum(1); nor/=np.linalg.norm(nor,axis=1,keepdims=True)
+            X=np.vstack(X).astype(int); W=np.vstack(W); K=np.concatenate(K); flat=X[:,1]*S+X[:,0]; _,first=np.unique(flat,return_index=True); X,W,K=X[first],W[first],K[first]; F=q['ix'][K]; pos=(P[F]*W[...,None]).sum(1); nor=(NN[F]*W[...,None]).sum(1); nor/=np.linalg.norm(nor,axis=1,keepdims=True)+1e-9
             e1,e2=P[F[:,1]]-P[F[:,0]],P[F[:,2]]-P[F[:,0]]; d1,d2=q['uv'][F[:,1]]-q['uv'][F[:,0]],q['uv'][F[:,2]]-q['uv'][F[:,0]]; det=d1[:,0]*d2[:,1]-d2[:,0]*d1[:,1]; det=np.where(np.abs(det)<1e-12,1e-12,det)[:,None]; T=(e1*d2[:,1:]-e2*d1[:,1:])/det; B=(e2*d1[:,:1]-e1*d2[:,:1])/det
             for v in (T,B): v-=nor*(v*nor).sum(1,keepdims=True); v/=np.linalg.norm(v,axis=1,keepdims=True)+1e-12
             f=q['f']; x=pos.copy()
@@ -112,7 +112,10 @@ class Atlas:
             e=.0022; lap=sum(f(x+np.eye(3)[i]*e)+f(x-np.eye(3)[i]*e) for i in range(3))/6-f(x); cv=lap/e
             col,ro,me,li=ink(q,x,g0,ao,cv,fine(x) if fine else np.zeros(len(x)))
             j=(X[:,1],X[:,0]); C[j]=col; N[j]=np.stack([nx*.5+.5,-ny*.5+.5,ro,me],1); A[j]=li; done[j]=1
-        # spread colours over the seams
+        if spread: s.spread(done,C,N,A)
+        return done
+    def spread(s,done,C,N,A):
+        """carries colours over the seams"""
         from scipy.ndimage import distance_transform_edt
         i=distance_transform_edt(~done,return_distances=False,return_indices=True); near=distance_transform_edt(~done)<8; m=near&~done
         for Z in (C,N,A): Z[m]=Z[i[0][m],i[1][m]]
