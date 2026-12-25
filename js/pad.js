@@ -12,7 +12,7 @@ const poll = GAME.poll = dt => {
     move = SIM.stick(mx * mq, -my * mq); bits = 0; for (const i in MAPB) if (on[i]) bits |= MAPB[i];
     turn = lq > .97 ? Math.min(1, turn + dt * 2.5) : 0; // holding the stick fully over turns faster after a moment
     if (lq) { const q = Math.pow(lq, 1.9) * dt / .0021; GAME.look(lx * q * (3.3 + turn * 2.2), ly * q * 2.1, .0021); }
-    const w = GAME.s.want; if (hit(3)) GAME.pick((w + 1) % 4); [12, 15, 13, 14].forEach((b, i) => { if (hit(b)) GAME.pick(i); }); if (hit(9)) GAME.pause(); const t = document.getElementById('tab'); if (on[8] !== !!was[8]) t.hidden = !on[8];
+    const w = GAME.s.want; if (hit(3)) GAME.pick((w + 1) % 4); [12, 15, 13, 14].forEach((b, i) => { if (hit(b)) GAME.pick(i); }); if (hit(9)) GAME.pause(); if (on[8] !== !!was[8]) GAME.scores.show(on[8]);
   } else { bits = move = 0; if (hit(12)) focus(-1); if (hit(13)) focus(1); if (hit(0)) { if (document.activeElement?.closest?.('#menu')) document.activeElement.click(); else focus(0); } if (hit(9) && GAME.on) document.getElementById('resume').click(); }
   was = on;
 };
