@@ -89,7 +89,7 @@ const die = m => {
 // ---------- first-person weapon
 let guns = null, gunG, cur = -1; const gunInit = () => { gunG = new THREE.Group(); GFX.vscene.add(gunG); const m = GFX.robotMat(); m.uniforms.uFogOn.value = 0; m.uniforms.uRim.value = .02; guns = GFX.viewGuns().map(x => { const g = new THREE.Mesh(x, m); g.frustumCulled = false; g.visible = false; gunG.add(g); return g; }); GAME.vm = m; };
 GAME.gunReady = () => { if (!guns) gunInit(); GFX.gunPose(gunG, GAME.vm, 0, { look: OPT.look, rel: -1, shot: 9, kick: 0, t: 0 }); }; // built while loading, so that nothing stops the first match
-const gunShow = i => { if (cur === i) return; if (guns) guns.forEach((g, j) => g.visible = j === i); cur = i; };
+const gunShow = i => { if (gunG) gunG.visible = i >= 0; if (cur === i) return; if (guns) guns.forEach((g, j) => g.visible = j === i); cur = i; };
 const TIP = [[0, .04, -.67], [0, .048, -.67], [0, .023, -1.10], [0, .03, -.57]], muzzle = () => { const c = GFX.cam, v = new THREE.Vector3(...TIP[S.P.w]); if (gunG) { gunG.updateMatrix(); v.applyMatrix4(gunG.matrix); } else v.set(.17, -.13, -.85); const k = Math.tan(c.fov * Math.PI / 360) / Math.tan(GFX.vcam.fov * Math.PI / 360); v.x *= k; v.y *= k; c.updateMatrixWorld(); return v.applyMatrix4(c.matrixWorld); }; // the weapon is drawn with its own lens, so its tip is moved to where it appears in the city
 // ---------- fixed step
 const step = () => {
