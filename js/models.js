@@ -114,8 +114,8 @@ const nadeGeo = () => { const f = new Forge(), K = GFX.SURF, L = { ...K.lit, g: 
   f.rod(0, 0, .094, .122, .020, K.steel, 12); f.side([[.128, .012], [.128, .030], [.098, .076], [-.030, .092], [-.034, .086], [.090, .066], [.108, .026], [.106, .012]], .022, .002, K.steel); f.box(0, 0, -.106, .034, .034, .006, K.brass, .002);
   return f.geo({ occ: .010, reach: 6 }); };
 GFX.nades = { n: 0, m: [], begin() { for (const m of this.m) m.visible = false; this.n = 0; },
-  add(j, t, on) { if (!GFX.world || this.n > 11) return; let m = this.m[this.n]; if (!m) { this.g ||= nadeGeo(); m = new THREE.Mesh(this.g, GFX.robotMat()); m.frustumCulled = false; GFX.world.add(m); this.m.push(m); } this.n++; m.visible = true;
-    const v = Math.hypot(j.vx, j.vy, j.vz); j.sp = (j.sp || 0) + Math.min(v, 14) * .022; m.position.set(j.x, j.y, j.z); m.rotation.set(j.sp * 1.3 + 1.2, Math.atan2(j.vx, j.vz) || 0, j.sp * .4, 'YXZ'); m.scale.setScalar(1.25); const u = m.material.uniforms; u.uTint.value.set(...(on ? [3, .25, .12] : [.25, .02, .01])); GFX.probe(j.x, j.y + .1, j.z, u.uA.value); } };
+  add(j, t, on) { if (!GFX.world || this.n > 11) return; let m = this.m[this.n]; if (!m) { this.g ||= nadeGeo(); m = new THREE.Mesh(this.g, GFX.robotMat()); m.material.uniforms.uRim.value = .015; m.frustumCulled = false; GFX.world.add(m); this.m.push(m); } this.n++; m.visible = true;
+    const v = Math.hypot(j.vx, j.vy, j.vz); j.sp = (j.sp || 0) + Math.min(v, 14) * .022; m.position.set(j.x, j.y, j.z); m.rotation.set(j.sp * 1.3 + 1.2, Math.atan2(j.vx, j.vz) || 0, j.sp * .4, 'YXZ'); m.scale.setScalar(1.25); const u = m.material.uniforms; u.uTint.value.set(...(on ? [1.6, .18, .08] : [.25, .02, .01])); GFX.probe(j.x, j.y + .1, j.z, u.uA.value); } };
 GFX.worldGuns = worldGuns;
 }
 // side view of a weapon as a small white picture, for the weapon row
