@@ -113,6 +113,7 @@ const help = busy => {
   if (soft && near && (busy || S.t - S.lookT < .25)) { const T = S.track; if (T && T.id === n.id) { S.yaw = wrap(S.yaw + clamp(wrap(n.A - T.A), -.05, .05) * .5); S.pitch = clamp(S.pitch + clamp(n.B - T.B, -.05, .05) * .5, -1.5, 1.5); } const k = (GAME.touch ? 1.8 : .9) * DT; S.yaw = wrap(S.yaw + n.dy * k); S.pitch += n.dp * k; } S.track = near ? n : null;
   if (OPT.auto && n.on && n.d < RANGE[S.P.w] && (S.P.w !== 3 || n.d > 6)) { S.autoOn += DT; return S.autoOn > (S.P.w === 2 ? .14 : .08) ? K.FIRE : 0; } S.autoOn = 0; return 0;
 };
+SND.mood = () => GAME.on ? { on: 1, end: S.state === 'end', late: S.state === 'play' && S.left < 45, roofs: MAP.rain === false } : {};
 // walls muffle sounds, a roof keeps the rain off
 SND.roof = () => GAME.on && !!SIM.ray(GFX.cam.position.x, GFX.cam.position.y, GFX.cam.position.z, 0, 1, 0, 30);
 SND.wall = p => GAME.on && !SIM.los(GFX.cam.position.x, GFX.cam.position.y, GFX.cam.position.z, p[0], p[1] + .3, p[2]);

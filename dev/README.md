@@ -17,7 +17,9 @@ First run `ln -sfn .. dev/public` from the repository root. The tests and the ba
 
 `js/audio.js` places sounds in the world, `assets/sounds.js` holds them. `python3 dev/tools/sounds.py <folder>` rebuilds the file from CC0 recordings: the folder needs the npm packages `@adatechnology/game-audio@0.16.10`, `game-sound-effects@0.2.5` and `@fastmotion/sfx@0.7.0`, each fetched with `npm pack` and unpacked into `_adatechnology_game-audio`, `game-sound-effects` and `_fastmotion_sfx`. It refuses recordings from the first package that are not CC0. Needs Python with numpy, scipy, librosa and soundfile, and ffmpeg.
 
-`node dev/test/sound.js out.wav match 25 0` records what a player hears in a match with weapon 0, `play` records single sounds.
+`python3 dev/tools/music.py <folder>` masters the four music loops from the .flac files on the pages in `assets/SOUNDS.md` into `assets/music`. The game fetches them only when needed. The rules for which track plays are in `cue` in `js/audio.js`: the fight track needs hits you give or take, stays 38 to 77 seconds and always plays in the last 45.
+
+`node dev/test/sound.js out.wav match 25 0` records what a player hears in a match with weapon 0, `play` records single sounds. `MUS=.5` in front adds the music and lists when the tracks change.
 
 ## Core run
 

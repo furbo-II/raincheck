@@ -160,6 +160,18 @@ put('wind', bed(np.array([lp(hp(np.random.default_rng(s).standard_normal(len(tt)
 put('ir', limit(street(1.3, 1.3, .55, seed=11) * 1.0, .9), kbps=64)
 
 # ---------- write
+MUSIC = """
+## Music
+
+By Tsorthan Grove, also CC0:
+
+- Menu, "Tension": https://opengameart.org/content/tension-0
+- Neon block and fights, "Electric City" parts 1 and 2: https://opengameart.org/content/electric-city
+- High roofs, "Streets" from "Background Drones Vol. 2": https://opengameart.org/content/background-drones-vol-2
+
+`dev/tools/music.py` masters the loops into `assets/music`.
+"""
+
 if __name__ == '__main__':
     pick = os.environ.get('WAV'); out = {}; tot = 0; tmp = tempfile.mkdtemp()
     import soundfile as sf
@@ -169,5 +181,5 @@ if __name__ == '__main__':
             w = f'{pick or tmp}/{name}_{i}.wav'; m = f'{tmp}/{name}_{i}.mp3'; sf.write(w, x.T if x.ndim > 1 else x, SR, subtype='PCM_16')
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', w, '-c:a', 'libmp3lame', '-b:a', f'{RATE[name]}k', '-map_metadata', '-1', '-id3v2_version', '0', m], check=True); b = open(m, 'rb').read(); tot += len(b); out[name].append(base64.b64encode(b).decode())
     open(os.path.join(ROOT, 'assets', 'sounds.js'), 'w').write("'use strict';\n// Built by dev/tools/sounds.py from CC0 recordings, see assets/SOUNDS.md\nconst SOUNDS = " + json.dumps(out, separators=(',', ':')) + ';\n')
-    open(os.path.join(ROOT, 'assets', 'SOUNDS.md'), 'w').write('# Where the sounds come from\n\nAll recordings are CC0 (public domain). Credit is not required, but deserved:\n\n' + ''.join(f'- {k}: {v}\n' for k, v in sorted(used.items())) + '\n`dev/tools/sounds.py` layers and masters them into `sounds.js`.\n')
+    open(os.path.join(ROOT, 'assets', 'SOUNDS.md'), 'w').write('# Where the sounds come from\n\nAll recordings are CC0 (public domain). Credit is not required, but deserved:\n\n' + ''.join(f'- {k}: {v}\n' for k, v in sorted(used.items())) + '\n`dev/tools/sounds.py` layers and masters them into `sounds.js`.\n' + MUSIC)
     print(len(R), 'sounds', sum(map(len, R.values())), 'files', tot // 1024, 'KB')
