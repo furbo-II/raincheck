@@ -5,7 +5,8 @@ const e = document.getElementById('tip'), k = (t, p, d) => GAME.touch ? t : GAME
 let from = null, t = -3.2, i = 0, shown = 0; const TIPS = [
   [() => k('Slide your left thumb to move, your right thumb to look', 'Left stick moves, right stick looks', 'Move with W A S D and look with the mouse'), s => Math.hypot(s.P.x - from.x, s.P.z - from.z) > 5],
   [() => GAME.core.on() ? 'Get the core and carry it into the other team\'s gate' : 'Follow the pink marker. Points come from standing in the zone alone', s => GAME.core.on() ? s.P.load > 0 : s.zone?.o === s.me && s.zone.s === 1],
-  [() => k('Tap Jump twice to jump again in the air', 'Press A twice to jump again in the air', 'Press Space twice to jump again in the air'), s => s.P.jumps === 2],
+  [() => 'Run forward without shooting and you start to sprint', s => s.P.run >= 1],
+  [() => 'Shoot with your feet on the ground. Shots from a jump go wide', s => (s.shots = (s.shots || 0) + (s.P.cd > 0 && s.P.g ? GAME.dt : 0)) > 1.5],
   [() => k('Tap Dash to slip out of a fight', 'Press B to dash out of a fight', 'Press Shift to dash out of a fight'), s => s.P.dashCd > 0],
   [() => k('Tap a weapon to switch. Each has its own best range', 'Press Y to change weapon. Each has its own best range', 'Press 1 to 4 to change weapon. Each has its own best range'), s => s.P.w !== 0],
   [() => k('Tap the grenade button to throw a grenade', 'Press the right bumper to throw a grenade', 'Press G to throw a grenade'), s => s.P.gc > 0],
