@@ -44,10 +44,12 @@ const armGeo = look => {
   for (let i = 0; i < ix.length; i += 3) if (arm(ix[i]) && arm(ix[i + 1]) && arm(ix[i + 2])) keep.push(ix[i], ix[i + 1], ix[i + 2]);
   g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(src.attributes)) g.setAttribute(k, a); g.setIndex(keep); made.set(src, g); return g;
 };
+const near = FS => FS.replaceAll('uCam-vW', '-vW').replace('textureLod(uEnv,R,', 'textureLod(uEnv,uRot*R,').replaceAll('dyn(vW,n)', 'vec3(0.)').replace('L*=1.05+.55*smoothstep(6.,20.,dist);', 'L=L*1.8+.04; L/=1.+1.1*max(L.r,max(L.g,L.b)); al=min(al,vec3(.34));').replace('c=mix(c,fogIt(c,vW),.5);', '').replace('uniform vec4 uEdge;', 'uniform vec4 uEdge; uniform mat3 uRot;');
+GFX.handMat = () => new THREE.ShaderMaterial({ uniforms: {}, vertexShader: GFX.COMMON + GFX.FIG.VS, fragmentShader: GFX.COMMON + near(GFX.FIG.FS) }); // only to have the shader translated early
 const setup = (group, vm) => {
   F = GFX.FIG; grips(); const u = Object.assign(F.uniforms(), F.pictures, U); u.uRot = vm.uniforms.uRot; u.uA = vm.uniforms.uA; u.uFeet.value = -99;
   // same surface as the figures, but seen from the eye: no fog, no passing lamps, the reflection turned with the view
-  const fsv = F.FS.replaceAll('uCam-vW', '-vW').replace('textureLod(uEnv,R,', 'textureLod(uEnv,uRot*R,').replaceAll('dyn(vW,n)', 'vec3(0.)').replace('L*=1.05+.55*smoothstep(6.,20.,dist);', 'L=L*1.8+.04; L/=1.+1.1*max(L.r,max(L.g,L.b)); al=min(al,vec3(.34));').replace('c=mix(c,fogIt(c,vW),.5);', '').replace('uniform vec4 uEdge;', 'uniform vec4 uEdge; uniform mat3 uRot;');
+  const fsv = near(F.FS);
   const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: GFX.COMMON + F.VS, fragmentShader: GFX.COMMON + fsv }); mesh = new THREE.Mesh(new THREE.BufferGeometry(), m); mesh.frustumCulled = false; group.add(mesh); mats = m;
   body = Object.create(GFX.Robot.prototype); body.Q = Array.from({ length: F.bind.length }, () => [0, 0, 0, 1]); body.P = Array.from({ length: F.bind.length }, () => V()); body.G = { q: [0, 0, 0, 1], p: V() };
 };

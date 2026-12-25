@@ -17,15 +17,12 @@ const qb = (o, X, Y, Z) => { const t = X[0] + Y[1] + Z[2]; if (t > 0) { const s 
 const FX = V(), FY = V(), FZ = V(), frame = (o, d, h) => { set(FX, d); nrm(FX); add(FY, h, FX, -dot(h, FX)); nrm(FY); cross(FZ, FX, FY); return qb(o, FX, FY, FZ); };
 
 // ---------- files
-let D = null, NB = 0, B = null, REST = null; const LAY = ['ops', 'opsgear', 'street', 'army', 'armygear', 'heads', 'droid', 'gear', 'cloth'];
+let D = null, NB = 0, B = null, REST = null;
 GFX.loadFigures = async () => {
-  const big = !matchMedia('(pointer: coarse)').matches, v = typeof window.V === 'undefined' ? '' : '?v=' + window.V, img = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'assets/fig/' + (big ? 'l-' : 's-') + n + '.webp' + v; });
-  const [buf, pics] = await Promise.all([fetch('assets/fig/fig.bin' + v).then(r => r.arrayBuffer()), Promise.all(LAY.map(n => Promise.all([img(n), img(n + '-n')])))]);
+  const pics = TEX.job('figures', THREE.ClampToEdgeWrapping, big => big ? 8 : 4), buf = await fetch('assets/fig/fig.bin', { cache: 'no-cache' }).then(r => r.arrayBuffer());
   const n = new Uint32Array(buf, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), at = (T, i) => new T(buf, 4 + n + h.off[i][0], h.off[i][1]); D = h; D.pos = at(Int16Array, 0); D.anim = at(Int16Array, 1); D.uv = at(Uint16Array, 2); D.idx = at(Uint16Array, 3); D.nor = at(Int8Array, 4); D.lay = at(Uint8Array, 5); D.bi = at(Uint8Array, 6); D.bw = at(Uint8Array, 7);
   NB = h.bones.length; B = {}; h.bones.forEach((b, i) => { B[b] = i; }); REST = rest();
-  const M = big ? 1024 : 512, L = LAY.length, X = new Uint8Array(M * M * 4 * L), Y = new Uint8Array(M * M * 4 * L), c = document.createElement('canvas'); c.width = c.height = M; const g = c.getContext('2d', { willReadFrequently: true });
-  for (let l = 0; l < L; l++) { const o = l * M * M * 4, [a, b] = pics[l], w = b.width, get = (i, y, s) => { g.drawImage(i, 0, y, s, s, 0, 0, M, M); return g.getImageData(0, 0, M, M).data; }; X.set(get(a, 0, a.width), o); [[Y, 0], [Y, 1], [Y, 2], [Y, 3], [X, 3]].forEach(([T, ch], i) => { const d = get(b, i * w, w); for (let p = 0; p < d.length; p += 4) T[o + p + ch] = d[p]; }); if (l & 1) await new Promise(q => setTimeout(q, 0)); }
-  [FU.uFA.value, FU.uFB.value] = [X, Y].map(d => { const t = new THREE.DataArrayTexture(d, M, M, L); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = big ? 8 : 4; t.needsUpdate = true; return t; });
+  [FU.uFA.value, FU.uFB.value] = await pics;
 };
 // what never changes: bone lengths and directions in the rest pose
 const rest = () => {
@@ -62,7 +59,7 @@ void main(){ vec3 t=vec3(vT.xy,floor(vT.z+.5)); vec4 A=texture(uFA,t),M=texture(
   vec3 q=vW*vec3(5.,4.,5.); float x=0.; for(int k=0;k<3;k++){ vec3 a=floor(q),f=fract(q); f=f*f*(3.-2.*f); float w=0.; for(int j=0;j<8;j++){ vec3 d=vec3(j&1,(j>>1)&1,j>>2); vec3 m=mix(1.-f,f,d); w+=m.x*m.y*m.z*fract(sin(dot(a+d,vec3(12.99,78.23,37.72)))*43758.5453); } x+=w*(k==0?.56:k==1?.27:.17); q=q*3.7+5.; }
   x=uGhost*1.08-smoothstep(.22,.78,x); float m=smoothstep(0.,.05,x); c=mix(c,b,m)+(b*.9+vec3(.012,.018,.022))*m*(1.-smoothstep(.04,.12,x))*step(uGhost,.985); }
  gl_FragColor=vec4(c.r<1e3&&c.g<1e3&&c.b<1e3?c:vec3(.02),1.); }`;
-const figMat = () => new THREE.ShaderMaterial({ uniforms: Object.assign(figU(), FU, U), vertexShader: C0 + VS, fragmentShader: C0 + FS });
+const figMat = GFX.figMat = () => new THREE.ShaderMaterial({ uniforms: Object.assign(figU(), FU, U), vertexShader: C0 + VS, fragmentShader: C0 + FS });
 
 // ---------- looks: which pieces one figure wears
 // what a figure can wear. d: dye for cloth, for what is strapped on and for hard shells (times the photographed colour)

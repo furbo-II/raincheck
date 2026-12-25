@@ -1,6 +1,6 @@
 'use strict';
 // Everything that is drawn: city, sky, rain, reflections, robots, weapons, sprites and the final image pass.
-const GFX = {};
+const GFX = {}; GFX.arrived = new Promise(q => { GFX.arrive = q; }); // every picture is here, the line is free for sounds
 {
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), NDL = 6;
 const COLORS = GFX.COLORS = [[.10, .85, 1], [1, .16, .56], [1, .50, .08], [.25, 1, .42], [.62, .32, 1], [1, .88, .15], [1, .14, .12], [.72, .86, 1]];
@@ -252,8 +252,7 @@ void main(){ vec2 c=v-.5; float r=length(c*vec2(1.,.8)); vec2 o=c*r*r*(.004+hurt
 // ---------- set-up and frame
 GFX.init = async (canvas, progress = () => { }) => {
   const r = GFX.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; THREE.ColorManagement.enabled = false;
-  progress(.1, 'Painting surfaces'); await new Promise(q => setTimeout(q, 20)); try { await Promise.race([document.fonts.load('800 40px "Big Shoulders Display"'), new Promise(q => setTimeout(q, 2500))]); } catch { }
-  await Promise.all([TEX.load(), GFX.loadFigures()]); [U.uTexA.value, U.uTexB.value] = await TEX.make(); U.uSign.value = await TEX.signs(); U.uSheet.value = GFX.sheet(); GFX.viewGuns(); GFX.worldGuns(); await new Promise(q => setTimeout(q, 20));
+  progress(.1, 'Painting surfaces'); const pause = () => new Promise(q => setTimeout(q, 20)), font = Promise.race([document.fonts?.load('800 40px "Big Shoulders Display"'), new Promise(q => setTimeout(q, 2500))]).catch(() => { }), files = Promise.all([TEX.make(), GFX.loadFigures(), TEX.signs()]); files.catch(() => { }).then(GFX.arrive); const L = MAP.light(); Promise.resolve(L).catch(() => { }); light = [MAP.id, L]; await pause();
   const sc = GFX.scene = new THREE.Scene(), W = GFX.world = new THREE.Group(); sc.add(W); GFX.cam = new THREE.PerspectiveCamera(80, 1, .05, 900);
   const mesh = (g, m, o = 0) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = o; W.add(q); return q; };
   mesh(new THREE.IcosahedronGeometry(1, 3), GFX.mat.sky, 5); GFX.holo = mesh(holoGeo(), GFX.mat.holo, 8);
@@ -261,13 +260,18 @@ GFX.init = async (canvas, progress = () => { }) => {
   GFX.sp = new Sprites(W, 2900); makeMarks(W); { const g = droneGeo(); GFX.drones = [0, 1, 2].map(() => mesh(g, GFX.mat.solid, 1)); } GFX.rain = makeRain(sc, 2600); GFX.post = new Post(r);
   GFX.vscene = new THREE.Scene(); GFX.vcam = new THREE.PerspectiveCamera(54, 1, .01, 10);
   GFX.envT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  early(r); await font; U.uSheet.value = GFX.sheet(); await pause(); GFX.worldGuns(); await pause(); let tex; [tex, , U.uSign.value] = await files; [U.uTexA.value, U.uTexB.value] = tex; GFX.viewGuns(); await pause();
   GFX.q = { scale: 1, refl: 2, rain: 1 }; GFX.resize(); await GFX.setMap(MAP.id, (p, t) => progress(.6 + p * .4, t));
+};
+// hands all shaders to the graphics driver while the pictures are still on their way. It translates them in the background where it can
+const early = r => {
+  const S = new THREE.Scene(), g = new THREE.PlaneGeometry(1, 1), P = GFX.post; for (const m of [...Object.values(GFX.mat), ...Object.values(P), GFX.figMat(), GFX.handMat(), GFX.robotMat()]) if (m?.isMaterial) S.add(new THREE.Mesh(g, m)); S.add(new THREE.Mesh(g, GFX.rain.material)); r.setRenderTarget(null); r.compile(S, GFX.cam);
 };
 // everything that belongs to one map. Runs again when a match uses another one; anything map-specific must be built and freed here
 const FIRST_SKY = [[.026, .056, .064], [.005, .010, .016], [.050, .014, .040], [.006, .050, .056], [.018, .030, .034]];
-let built = -1; GFX.setMap = async (id, progress = () => { }) => {
+let built = -1, light = []; GFX.setMap = async (id, progress = () => { }) => {
   useMap(id); if (built === MAP.id) return; const pause = () => new Promise(q => setTimeout(q, 20)); progress(0, 'Loading city light'); await pause();
-  const B = await MAP.light(), pic = src => new Promise((ok, no) => new THREE.TextureLoader().load(src, t => { t.flipY = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; ok(t); }, undefined, no)), [img, dir, air] = await Promise.all([B.light, B.dir, B.vol].map(pic));
+  const B = await (light[0] === MAP.id ? light[1] : MAP.light()), pic = src => new Promise((ok, no) => new THREE.TextureLoader().load(src, t => { t.flipY = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; ok(t); }, undefined, no)), [img, dir, air] = await Promise.all([B.light, B.dir, B.vol].map(pic));
   let vol; { const c = document.createElement('canvas'); c.width = 75; c.height = 708; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(air.image, 0, 0); vol = new THREE.Data3DTexture(new Uint8Array(g.getImageData(0, 0, 75, 708).data.buffer), 75, 59, 12); vol.format = THREE.RGBAFormat; vol.minFilter = vol.magFilter = THREE.LinearFilter; vol.needsUpdate = true; air.dispose(); }
   const pb = Uint8Array.from(atob(B.probes), c => c.charCodeAt(0)); PR = new Float32Array(pb.length); for (let i = 0; i < pb.length; i++) PR[i] = (pb[i] / 255) ** 2 * 6;
   progress(.5, 'Building ' + MAP.name); await pause(); for (const k of ['uLight', 'uDir', 'uVol', 'uRoad', 'uRoof']) U[k].value?.dispose(); U.uLight.value = img; U.uDir.value = dir; U.uVol.value = vol; U.uVolY.value.set(...(MAP.vol || [.4, .9])); GFX.post.fresh = 1; [U.uRoad.value, U.uRoof.value] = TEX.ground();
