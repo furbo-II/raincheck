@@ -33,6 +33,8 @@ for (const a of nodes) {
 const nearest = (x, y, z) => { let best = null, bd = 1e9; const i = Math.floor(x + W), k = Math.floor(z + D); for (let r = 0; r < 4 && !best; r++) for (let dk = -r; dk <= r; dk++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dk)) !== r) continue; const c = cols[(k + dk) * NX + i + di]; if (i + di < 0 || i + di >= NX || !c) continue; for (const n of c) { const d = Math.hypot(n.x - x, n.z - z) + Math.abs(n.y - y) * 2.5; if (d < bd) { bd = d; best = n; } } } return best; };
 // the spot to start walking from: the closest one with nothing in between, so nobody runs against a thin wall
 const start = (x, y, z) => { const i = Math.floor(x + W), k = Math.floor(z + D); for (const R of [2, 6]) { let best = null, bd = 1e9; for (let dk = -R; dk <= R; dk++) for (let di = -R; di <= R; di++) { if (i + di < 0 || i + di >= NX) continue; for (const n of cols[(k + dk) * NX + i + di] || []) { const d = Math.hypot(n.x - x, n.z - z) + Math.abs(n.y - y) * 2.5; if (d < bd && n.ok && n.y < y + 1.2 && clear({ x, z }, n, Math.max(y, n.y) + .45)) { bd = d; best = n; } } } if (best) return best; } return null; };
+// the closest reachable spot that is not above, whatever stands in between
+const back = (x, y, z) => { const i = Math.floor(x + W), k = Math.floor(z + D); let best = null, bd = 1e9; for (let dk = -5; dk <= 5; dk++) for (let di = -5; di <= 5; di++) { if (i + di < 0 || i + di >= NX) continue; for (const n of cols[(k + dk) * NX + i + di] || []) { const d = Math.hypot(n.x - x, n.z - z) + Math.abs(n.y - y); if (d < bd && n.ok && n.y < y + .6) { bd = d; best = n; } } } return best; };
 // where each pad lands, found by flying it
 for (const d of MAP.pads) {
   const p = SIM.newPlayer(); p.x = d.x; p.y = d.y || 0; p.z = d.z; let t = 0, fly = 0; for (; t < 240; t++) { SIM.move(p, { b: 0, yaw: 0, pitch: 0, w: 0 }); if (!p.g) fly = 1; else if (fly) break; }
@@ -54,7 +56,7 @@ function path(a, b, max = 6000) {
     for (const [m, c, k] of n.l) { const g = n.g + c + (k === 3 ? 0 : m.c); if (m.v !== stamp || g < m.g) { m.v = stamp; m.g = g; m.f = g + H(m); m.p = n; m.pk = k; up(m); } } }
   return null;
 }
-return { nodes, reach, nearest, start, path };
+return { nodes, reach, nearest, start, back, path };
 };
 // NAV stays one object; its contents follow the current map
 root.NAV = { make, ...make() };

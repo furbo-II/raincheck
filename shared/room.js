@@ -238,7 +238,7 @@ class Room {
         if (!g && b.trait > .72 && b.last && this.t - b.last.t < 4 && !inz) g = NAV.nearest(b.last.x, b.last.y, b.last.z);
         if (!g && !inz && b.trait > .9 && Math.random() < .4) g = NAV.reach[Math.floor(Math.random() * NAV.reach.length)];
         if (!g) { const Z = this.zt < 7 && Math.random() < .5 ? ZONES[this.zn] : z; g = Z.nodes[Math.floor(Math.random() * Z.nodes.length)]; }
-        b.path = NAV.path(NAV.start(s.x, s.y, s.z), g); b.pi = b.path && b.path.length > 1 && Math.hypot(b.path[0].n.x - s.x, b.path[0].n.z - s.z) < .75 ? 1 : 0; if (!b.path && !(b.esc > 0)) { b.esc = .6 + Math.random(); b.ea = Math.random() * 6.3; } b.re = this.t + (this.core && !s.load ? 1.2 + Math.random() : 3 + Math.random() * 3); b.stuck = 0;
+        b.path = NAV.path(NAV.start(s.x, s.y, s.z), g); b.pi = b.path && b.path.length > 1 && Math.hypot(b.path[0].n.x - s.x, b.path[0].n.z - s.z) < .75 ? 1 : 0; if (!b.path && !(b.esc > 0)) { const n = Math.random() < .7 && NAV.back(s.x, s.y, s.z); b.esc = .6 + Math.random(); b.ea = n ? Math.atan2(n.x - s.x, n.z - s.z) : Math.random() * 6.3; const R = SIM.onRamp(s.x, s.z, .4); if (R && s.y < SIM.rampH(R, s.x, s.z) - .5) { const d = R.dir, w = d[1] === '+' ? -1 : 1; b.ea = d[0] === 'x' ? Math.atan2(w, 0) : Math.atan2(0, w); } } b.re = this.t + (this.core && !s.load ? 1.2 + Math.random() : 3 + Math.random() * 3); b.stuck = 0;
       }
     }
     if (b.sense === undefined || (b.sense -= DT) <= 0) { // what is about to blow up near me, and what could I blow up next to my target
@@ -291,7 +291,7 @@ class Room {
     if (e && e.k === 4 && !(s.g && b.tgt)) return [px, pz, keys & ~K.DASH]; if (keys & K.DASH && !ok(mx, mz, 3.6)) keys &= ~K.DASH;
     if (s.g) { if (ok(mx, mz, .7)) return [mx, mz, keys]; keys &= ~K.JUMP; if ((px || pz) && ok(px, pz, .6)) return [px, pz, keys]; }
     else if (e && e.k === 3 || ok(mx, mz, 1.2) && ok(0, 0, 0)) return [mx, mz, keys];
-    const n = NAV.nearest(s.x, s.y, s.z); if (!n) return [0, 0, keys]; if (!s.g && s.vy < -1 && !SIM.floor(s.x, s.y, s.z, 6)) keys |= K.DASH; const dx = n.x - s.x, dz = n.z - s.z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l, keys];
+    const n = (s.g && NAV.back(s.x, s.y, s.z)) || NAV.nearest(s.x, s.y, s.z); if (!n) return [0, 0, keys]; if (!s.g && s.vy < -1 && !SIM.floor(s.x, s.y, s.z, 6)) keys |= K.DASH; const dx = n.x - s.x, dz = n.z - s.z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l, keys];
   }
 }
 root.Room = Room; root.LOOK = LOOK; root.ZONES = ZONES; root.inZone = inZone; root.zoneNodes = zoneNodes;
