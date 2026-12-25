@@ -128,3 +128,6 @@ html.touch #boss i{height:5px;margin:3px 0 2px}
 #menu:has(#figure:not([hidden])){background:linear-gradient(90deg,rgba(9,10,12,.86),rgba(9,10,12,.45) 40%,rgba(9,10,12,0) 60%)}
 @media(max-height:480px) and (orientation:landscape){#home #more{grid-column:2;grid-row:4;align-self:start;justify-self:start;margin:0}#home #more button{padding-block:6px}#menu #figure{width:min(380px,46vw);justify-content:flex-start}}
 @media(orientation:portrait){#menu:has(#figure:not([hidden])){background:linear-gradient(rgba(9,10,12,0) 34%,rgba(9,10,12,.88) 54%)}#menu #figure{justify-content:flex-end;padding-top:46vh}#figure h2{font-size:40px}}
+
+/* the big announcements stay below the tank's health bar */
+#hud:has(#boss:not([hidden])) #call{top:max(26%,196px)}html.touch #hud:has(#boss:not([hidden])) #call{top:calc(122px + var(--t))}

@@ -45,7 +45,7 @@ const armGeo = look => {
 const setup = (group, vm) => {
   F = GFX.FIG; grips(); const u = Object.assign(F.uniforms(), F.pictures, U); u.uRot = vm.uniforms.uRot; u.uA = vm.uniforms.uA; u.uFeet.value = -99;
   // same surface as the figures, but seen from the eye: no fog, no passing lamps, the reflection turned with the view
-  const fsv = F.FS.replaceAll('uCam-vW', '-vW').replace('textureLod(uEnv,R,', 'textureLod(uEnv,uRot*R,').replaceAll('dyn(vW,n)', 'vec3(0.)').replace('L*=1.05;', 'L=L*1.8+.04; L/=1.+.55*max(L.r,max(L.g,L.b));').replace('c=mix(c,fogIt(c,vW),.5);', '').replace('uniform vec4 uEdge;', 'uniform vec4 uEdge; uniform mat3 uRot;');
+  const fsv = F.FS.replaceAll('uCam-vW', '-vW').replace('textureLod(uEnv,R,', 'textureLod(uEnv,uRot*R,').replaceAll('dyn(vW,n)', 'vec3(0.)').replace('L*=1.05;', 'L=L*1.8+.04; L/=1.+1.1*max(L.r,max(L.g,L.b)); al=min(al,vec3(.34));').replace('c=mix(c,fogIt(c,vW),.5);', '').replace('uniform vec4 uEdge;', 'uniform vec4 uEdge; uniform mat3 uRot;');
   const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: GFX.COMMON + F.VS, fragmentShader: GFX.COMMON + fsv }); mesh = new THREE.Mesh(new THREE.BufferGeometry(), m); mesh.frustumCulled = false; group.add(mesh); mats = m;
   body = Object.create(GFX.Robot.prototype); body.Q = Array.from({ length: F.bind.length }, () => [0, 0, 0, 1]); body.P = Array.from({ length: F.bind.length }, () => V()); body.G = { q: [0, 0, 0, 1], p: V() };
 };

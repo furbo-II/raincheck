@@ -7,7 +7,7 @@
 const { MAP, SIM, NAV, BREAKS } = root, { DT } = SIM;
 const ID = 99, STAY = 80, WARN = 6, SPEED = 3.6, PER = 75, LAST = 12, MOST = 8; // seconds it fights, seconds it sneaks in, metres a second, damage for one point, points for the last hit and for the most damage
 const HP = n => 1500 + 420 * n; // strength for n players
-const GUN = { lock: .95, len: 1.7, cd: .09, dmg: 8, spread: .024, turn: .92, range: 60 }, ROCKET = { n: 7, up: .75, first: 1.4, gap: .16, r: 3.4, dmg: 60, knock: 8, open: 3.8 };
+const GUN = { lock: 1.1, len: 1.7, cd: .09, dmg: 8, spread: .024, turn: .92, range: 60 }, ROCKET = { n: 7, up: .75, first: 1.4, gap: .16, r: 3.4, dmg: 60, knock: 8, open: 3.8 };
 const LEAP = { wait: .9, r: 5.4, dmg: 64, knock: 9, near: 6, far: 17 }, STOMP = { wait: .65, r: 4.4, dmg: 40, knock: 8 }, END = { r: 8, dmg: 120, direct: 0, knock: 14 };
 const A = { WALK: 0, LOCK: 1, GUN: 2, RAISE: 3, OPEN: 4, CROUCH: 5, AIR: 6, REST: 7, STOMP: 8 }, ST = { COME: 1, FIGHT: 2, DOWN: 3, LEAVE: 4 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a += 6.283185; return a; }, damp = (a, b, k) => a + (b - a) * (1 - Math.exp(-k * DT)), rnd = (a, b) => a + Math.random() * (b - a);
