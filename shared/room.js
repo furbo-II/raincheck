@@ -161,7 +161,7 @@ class Room {
       p.kills++; p.streak++; pts = 5; if (q.inz) { pts += 3; tags.push('Zone clear'); } if (had) { pts += 5; tags.push('Core stopped'); } if (w === 6) tags.push('Over the edge'); if (p.over > 0) tags.push('Overdrive'); if (head) { pts++; tags.push('Headshot'); } if (this.t - p.lastK < 4) { p.multi++; pts += 2; tags.push(['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Unstoppable'][Math.min(5, p.multi)]); } else p.multi = 1; p.lastK = this.t; if (end >= 4) { pts += 3; tags.push('Streak ended'); } if (p.streak === 5) tags.push('Five in a row'); if (p.streak % 3 === 0 && !p.strike) { p.strike = 1; if (!p.bot) this.send(p.id, { k: 'strike', v: 1 }); }
       p.score += pts; if (p.hp > 0) p.hp = Math.min(100, p.hp + 20);
       for (const [id, t] of q.dmgBy) { const a = this.pl.get(id); if (a && a !== p && this.t - t < 5) { a.score += 2; if (!a.bot) this.send(a.id, { k: 'assist', id: q.id }); } }
-    } else if (w !== 11) q.score = Math.max(0, q.score - 2);
+    } else if (w < 11) q.score = Math.max(0, q.score - 2);
     this.all({ k: 'die', id: q.id, by: p ? p.id : 0, w, head: head ? 1 : 0, pts, tags, x: q.s.x, y: q.s.y, z: q.s.z, vx: q.s.vx, vz: q.s.vz });
   }
   stepProj() {

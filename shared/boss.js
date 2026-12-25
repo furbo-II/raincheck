@@ -33,14 +33,16 @@ const gap = (B, x, y, z) => Math.hypot(Math.max(B[0] - x, 0, x - B[3]), Math.max
 const store = new Map();
 const ways = () => {
   let W = store.get(MAP.id); if (W) return W; const S = MAP.solid.filter(b => !b.dyn), all = [], of = new Map(), cell = new Map(), key = (x, z) => Math.floor(x) * 1000 + Math.floor(z);
-  const inside = (x, y, z, w, h) => { for (const b of S) if (x + w > b.x0 && x - w < b.x1 && z + w > b.z0 && z - w < b.z1 && y + h > b.y0 && y < b.y1) return true; return false; };
-  for (const n of NAV.reach) { if (inside(n.x, n.y + 1.85, n.z, 1.2, 1.65)) continue; let f = 0; for (const [a, b] of [[1.6, 1.6], [-1.6, 1.6], [1.6, -1.6], [-1.6, -1.6]]) if (SIM.ray(n.x + a, n.y + 1.7, n.z + b, 0, -1, 0, 3.6)) f++; if (f < 3) continue; const w = { x: n.x, y: n.y, z: n.z, l: [], c: -1, v: 0, p: null }; of.set(n, w); all.push(w); const k = key(n.x, n.z); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(w); }
+  const near = new Map(); for (const b of S) for (let i = Math.floor((b.x0 - 1.3) / 4); i <= Math.floor((b.x1 + 1.3) / 4); i++) for (let k = Math.floor((b.z0 - 1.3) / 4); k <= Math.floor((b.z1 + 1.3) / 4); k++) { const q = i * 1000 + k; near.has(q) ? near.get(q).push(b) : near.set(q, [b]); }
+  const inside = (x, y, z, w, h) => { for (const b of near.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) || []) if (x + w > b.x0 && x - w < b.x1 && z + w > b.z0 && z - w < b.z1 && y + h > b.y0 && y < b.y1) return true; return false; };
+  const under = (x, y, z) => { if (!MAP.pit && y < 1.8) return true; for (const b of near.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) || []) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y1 < y + 1.7 && b.y1 > y - 1.9) return true; return !!SIM.onRamp(x, z); };
+  for (const n of NAV.reach) { if (inside(n.x, n.y + 1.85, n.z, 1.2, 1.65)) continue; let f = 0; for (const [a, b] of [[1.6, 1.6], [-1.6, 1.6], [1.6, -1.6], [-1.6, -1.6]]) if (under(n.x + a, n.y, n.z + b)) f++; if (f < 3) continue; const w = { x: n.x, y: n.y, z: n.z, l: [], c: -1, v: 0, p: null }; of.set(n, w); all.push(w); const k = key(n.x, n.z); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(w); }
   for (const [n, w] of of) for (const [m, , k] of n.l) { const q = of.get(m); if (q && k < 3 && Math.abs(m.y - n.y) <= 1.4) { if (!w.l.includes(q)) w.l.push(q); if (!q.l.includes(w)) q.l.push(w); } }
   let groups = []; for (const w of all) if (w.c < 0) { const c = groups.length, g = [w]; w.c = c; for (let i = 0; i < g.length; i++) for (const m of g[i].l) if (m.c < 0) { m.c = c; g.push(m); } groups.push(g); }
   W = { all, cell, key, groups, jumps: groups.map(() => []), stamp: 0 };
   // free arc for the body
-  W.arc = (a, b) => { const d = Math.hypot(b.x - a.x, b.z - a.z), h = 2 + d * .16; for (let i = 1; i < 10; i++) { const u = i / 10; if (inside(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u + 4 * h * u * (1 - u) + 1.4, a.z + (b.z - a.z) * u, 1.05, 1.6)) return false; } return true; };
-  const big = groups.map((g, i) => [g, i]).filter(q => q[0].length >= 24); // tiny islands are not worth a visit
+  W.arc = (a, b) => { const d = Math.hypot(b.x - a.x, b.z - a.z), dy = b.y - a.y; for (const h of [2 + d * .16, 1 + d * .08, .5]) { let ok = h > Math.abs(dy) * .3; for (let i = 1; i < 10 && ok; i++) { const u = i / 10; if (inside(a.x + (b.x - a.x) * u, a.y + dy * u + 4 * h * u * (1 - u) + 1.5, a.z + (b.z - a.z) * u, 1, 1.5)) ok = false; } if (ok) return h; } return 0; }; // how high to jump, 0 if something is always in the way
+  const big = groups.map((g, i) => [g.length < 24 ? [] : g.filter(w => w.l.length < 8), i]).filter(q => q[0].length); // from edge to edge. tiny islands are not worth a visit
   for (const [g, i] of big) for (const [h, j] of big) if (i < j) { const l = []; for (const a of g) for (const b of h) { const d = Math.hypot(a.x - b.x, a.z - b.z); if (d > 4 && d < 13 && Math.abs(a.y - b.y) < 4.6) l.push([d + Math.abs(a.y - b.y), a, b]); } l.sort((a, b) => a[0] - b[0]); let n = 0; for (const [, a, b] of l.slice(0, 160)) { if (n > 3) break; if (W.jumps[i].some(q => q.to.c === j && Math.hypot(q.from.x - a.x, q.from.z - a.z) < 4) || !W.arc(a, b) || !W.arc(b, a)) continue; W.jumps[i].push({ from: a, to: b }); W.jumps[j].push({ from: b, to: a }); n++; } }
   W.near = (x, y, z, c = -1, R = 9) => { let best = null, bd = 1e9; const i = Math.floor(x), k = Math.floor(z); for (let r = 0; r <= R && (!best || r < 2); r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; for (const w of cell.get((i + a) * 1000 + k + b) || []) { if (c >= 0 ? w.c !== c : groups[w.c].length < 24) continue; const d = Math.hypot(w.x - x, w.z - z) + Math.abs(w.y - y) * 1.5; if (d < bd) { bd = d; best = w; } } } return best; };
   W.at = (x, y, z) => { let best = null, bd = 1.6; for (const w of cell.get(key(x, z)) || []) { const d = Math.abs(w.y - y); if (d < bd) { bd = d; best = w; } } return best; };
@@ -77,7 +79,7 @@ const look = (r, b) => {
 // a new place to go: within reach of the target and in sight of it, otherwise towards the place everybody fights over
 const plan = (r, b, W) => {
   const p = alive(r, b.tgt), here = W.at(b.x, b.gy, b.z) || W.near(b.x, b.gy, b.z); if (!here) return; b.re = r.t + rnd(1.1, 1.8); let goal = null;
-  if (p) { let bs = 1e9; for (let i = 0; i < 14; i++) { const a = rnd(0, 6.283), d = rnd(7, 15), w = W.near(p.s.x + Math.cos(a) * d, p.s.y, p.s.z + Math.sin(a) * d, -1, 2); if (!w) continue; const v = Math.hypot(w.x - b.x, w.z - b.z) + (w.c === here.c ? 0 : 14) + (SIM.los(w.x, w.y + 2.4, w.z, p.s.x, p.s.y + 1.4, p.s.z) ? 0 : 25); if (v < bs) { bs = v; goal = w; } } }
+  if (p) { let bs = 1e9; for (let i = 0; i < 14; i++) { const a = rnd(0, 6.283), d = rnd(7, 15), w = W.near(p.s.x + Math.cos(a) * d, p.s.y, p.s.z + Math.sin(a) * d, -1, 2); if (!w) continue; const v = Math.abs(Math.hypot(w.x - b.x, w.z - b.z) - 6) + (w.c === here.c ? 0 : 14) + (SIM.los(w.x, w.y + 2.4, w.z, p.s.x, p.s.y + 1.4, p.s.z) ? 0 : 25); if (v < bs) { bs = v; goal = w; } } }
   if (!goal) { const z = centre(r); goal = W.near(z.x + rnd(-4, 4), z.y, z.z + rnd(-4, 4), -1, 12); } if (!goal) return; b.jump = null;
   if (goal.c !== here.c) { const j = W.hop(here.c, goal.c, b.x, b.z); if (!j) return; b.jump = j; goal = j.from; } b.way = W.path(here, goal); b.wi = 1;
 };
@@ -94,11 +96,11 @@ const choose = (r, b, W, p) => {
   for (const q of r.pl.values()) if (q.hp > 0 && Math.hypot(q.s.x - b.x, q.s.z - b.z) < 3.3 && Math.abs(q.s.y - b.y) < 2.4 && ago('stomp') > 4) { b.act = A.STOMP; b.at = STOMP.wait; b.since.stomp = r.t; ring(r, b, b.x, b.gy, b.z, STOMP.r, STOMP.wait); return; }
   const open = !SIM.ray(p.s.x, p.s.y + 1.9, p.s.z, 0, 1, 0, 24);
   if (d > 6 && d < 42 && open && ago('rocket') > (b.n ? 11 : 0) && (b.n >= 1 || Math.random() < .4)) { b.act = A.RAISE; b.at = ROCKET.up; b.since.rocket = r.t; b.n++; return; }
-  if (d > LEAP.near && d < LEAP.far && ago('leap') > 12 && b.n && Math.random() < .5) { const w = W.near(p.s.x + p.s.vx * .4, p.s.y, p.s.z + p.s.vz * .4, -1, 2); if (w && Math.hypot(w.x - b.x, w.z - b.z) > 5 && W.arc({ x: b.x, y: b.gy, z: b.z }, w)) { crouch(r, b, w); return; } }
+  if (d > LEAP.near && d < LEAP.far && ago('leap') > 10 && b.n && Math.random() < .6) { const w = W.near(p.s.x + p.s.vx * .4, p.s.y, p.s.z + p.s.vz * .4, -1, 4); if (w && Math.hypot(w.x - b.x, w.z - b.z) > 5 && W.arc({ x: b.x, y: b.gy, z: b.z }, w)) { crouch(r, b, w); return; } }
   if (b.see && d < 48 && Math.abs(Math.atan2(dy - 1, d)) < .7) { b.act = A.LOCK; b.at = GUN.lock; b.n++; b.since.gun = r.t; if (!p.bot) r.send(p.id, { k: 'boss', e: 'lock' }); return; }
   b.cool = .35;
 };
-const crouch = (r, b, w) => { b.act = A.CROUCH; b.at = LEAP.wait; b.to = w; b.since.leap = r.t; b.vx = b.vz = 0; const d = Math.hypot(w.x - b.x, w.z - b.z); b.fly = .72 + d * .036; ring(r, b, w.x, w.y, w.z, LEAP.r, LEAP.wait + b.fly); };
+const crouch = (r, b, w) => { b.high = ways().arc({ x: b.x, y: b.gy, z: b.z }, w) || 2; b.act = A.CROUCH; b.at = LEAP.wait; b.to = w; b.since.leap = r.t; b.vx = b.vz = 0; const d = Math.hypot(w.x - b.x, w.z - b.z); b.fly = .72 + d * .036; ring(r, b, w.x, w.y, w.z, LEAP.r, LEAP.wait + b.fly); };
 const launch = (r, b, p) => {
   const aims = [p, ...[...r.pl.values()].filter(q => q !== p && q.hp > 0 && Math.hypot(q.s.x - b.x, q.s.z - b.z) < 34).sort(() => Math.random() - .5).slice(0, 2)].map(q => q ? [q.s.x + q.s.vx * .7, q.s.z + q.s.vz * .7] : [b.last ? b.last.x : b.x + 8, b.last ? b.last.z : b.z]), list = [];
   for (let i = 0; i < ROCKET.n; i++) { const [X, Z] = aims[i < 3 || !aims[1] ? 0 : 1 + i % (aims.length - 1)], a = i * 2.4 + rnd(0, 1), d = i === 0 || i === 3 ? 0 : rnd(2, 4.6), x = X + Math.cos(a) * d, z = Z + Math.sin(a) * d, h = SIM.ray(x, 30, z, 0, -1, 0, 50); if (!h) continue; const t = ROCKET.first + i * ROCKET.gap, y = 30 - h.t; b.shells.push({ x, y, z, t }); b.rings.push({ x, y, z, r: ROCKET.r, t }); list.push([f2(x), f2(y), f2(z), f2(t)]); }
@@ -107,11 +109,11 @@ const launch = (r, b, p) => {
 const shoot = (r, b) => {
   const i = b.shots = (b.shots || 0) + 1, [ox, oy, oz] = local(b, (i % 2 ? 1 : -1) * .3, 2.05, -1.9), ya = b.ta + rnd(-1, 1) * GUN.spread, pi = b.tp + rnd(-1, 1) * GUN.spread, d = [-Math.sin(ya) * Math.cos(pi), Math.sin(pi), -Math.cos(ya) * Math.cos(pi)], h = SIM.ray(ox, oy, oz, ...d, GUN.range, 1); let t = h ? h.t : GUN.range, who = null;
   for (const q of r.pl.values()) if (q.hp > 0) { const k = SIM.rayPlayer(ox, oy, oz, ...d, t, q.s.x, q.s.y, q.s.z); if (k) { t = k.t; who = q; } } for (const g of BREAKS.along(ox, oy, oz, ...d, t)) r.crack(g, 20, 0); if (!who && h && h.b.brk) r.crack(h.b.brk, 20, 0);
-  say(r, 'shot', { i: i % 2, x: f2(ox + d[0] * t), y: f2(oy + d[1] * t), z: f2(oz + d[2] * t), n: who ? 1 : h ? 0 : 2 }); if (who) harm(r, who, GUN.dmg, b.x, b.z, 0);
+  say(r, 'shot', { i: i % 2, x: f2(ox + d[0] * t), y: f2(oy + d[1] * t), z: f2(oz + d[2] * t), n: who ? 1 : h ? 0 : 2 }); if (who) harm(r, who, GUN.dmg, b.x, b.z, 0, 11);
 };
-const harm = (r, q, d, x, z, push) => { if (!q.bot) d *= [.55, .8, 1][r.o.diff] || .8; r.hurt(q, null, d, 0, x, z, 11, push); };
+const harm = (r, q, d, x, z, push, w) => { if (!q.bot) d *= [.55, .8, 1][r.o.diff] || .8; r.hurt(q, null, d, 0, x, z, w, push); };
 const shock = (r, b, R, dmg, knock) => {
-  for (const q of r.pl.values()) if (q.hp > 0) { const d = Math.hypot(q.s.x - b.x, q.s.z - b.z); if (d > R || Math.abs(q.s.y - b.gy) > 1.9) continue; if (!q.prot) { q.s.vy += 3.4; q.s.g = 0; } harm(r, q, dmg * (1 - .65 * d / R), b.x, b.z, knock * (1 - .5 * d / R)); }
+  for (const q of r.pl.values()) if (q.hp > 0) { const d = Math.hypot(q.s.x - b.x, q.s.z - b.z); if (d > R || Math.abs(q.s.y - b.gy) > 1.9) continue; if (!q.prot) { q.s.vy += 3.4; q.s.g = 0; } harm(r, q, dmg * (1 - .65 * d / R), b.x, b.z, knock * (1 - .5 * d / R), 13); }
   for (const o of MAP.brk) if (!o.st && BREAKS.dist(o, b.x, b.gy + .5, b.z) < R * .6) r.crack(o, 130, 0, 1);
 };
 // what it is doing. at counts the current phase down
@@ -120,10 +122,10 @@ const act = (r, b, W) => {
   if (b.act === A.WALK) { if (b.st === ST.FIGHT && (b.cool -= DT) <= 0 && p) choose(r, b, W, p); if (b.act === A.WALK) walk(r, b, W, b.st === ST.COME ? SPEED * 1.25 : SPEED); }
   else if (b.act === A.LOCK) { walk(r, b, W, 1.3); if (b.act === A.LOCK && b.at <= 0) { b.act = A.GUN; b.at = GUN.len; b.next = 0; } }
   else if (b.act === A.GUN) { aim = GUN.turn; walk(r, b, W, 1); if (b.act === A.GUN) { if (b.at <= 0) { b.act = A.WALK; b.cool = rnd(1.1, 1.9); } else if ((b.next -= DT) <= 0) { b.next += GUN.cd; shoot(r, b); } } }
-  else if (b.act === A.AIR) { const u = clamp(1 - b.at / b.fly, 0, 1), h = 2 + b.hop * .16; b.x = b.from.x + (b.to.x - b.from.x) * u; b.z = b.from.z + (b.to.z - b.from.z) * u; b.y = b.from.y + (b.to.y - b.from.y) * u + 4 * h * u * (1 - u); b.air = Math.sin(u * Math.PI); if (b.at <= 0) { b.x = b.to.x; b.z = b.to.z; b.y = b.gy = b.to.y; b.air = 0; b.act = A.REST; b.at = .9; b.way = b.jump = null; say(r, 'land', { x: f2(b.x), y: f2(b.y), z: f2(b.z), r: LEAP.r }); shock(r, b, LEAP.r, LEAP.dmg, LEAP.knock); } return; }
+  else if (b.act === A.AIR) { const u = clamp(1 - b.at / b.fly, 0, 1), h = b.high; b.x = b.from.x + (b.to.x - b.from.x) * u; b.z = b.from.z + (b.to.z - b.from.z) * u; b.y = b.from.y + (b.to.y - b.from.y) * u + 4 * h * u * (1 - u); b.air = Math.sin(u * Math.PI); if (b.at <= 0) { b.x = b.to.x; b.z = b.to.z; b.y = b.gy = b.to.y; b.air = 0; b.act = A.REST; b.at = .9; b.way = b.jump = null; say(r, 'land', { x: f2(b.x), y: f2(b.y), z: f2(b.z), r: LEAP.r }); shock(r, b, LEAP.r, LEAP.dmg, LEAP.knock); } return; }
   else { b.vx = damp(b.vx, 0, 6); b.vz = damp(b.vz, 0, 6);
     if (b.at <= 0) { if (b.act === A.RAISE) { launch(r, b, p); b.act = A.OPEN; b.at = ROCKET.open; } else if (b.act === A.OPEN) { b.act = A.WALK; b.cool = .8; }
-      else if (b.act === A.CROUCH) { b.act = A.AIR; b.at = b.fly; b.from = { x: b.x, y: b.gy, z: b.z }; b.hop = Math.hypot(b.to.x - b.x, b.to.z - b.z); say(r, 'leap'); } else if (b.act === A.STOMP) { say(r, 'land', { x: f2(b.x), y: f2(b.gy), z: f2(b.z), r: STOMP.r }); shock(r, b, STOMP.r, STOMP.dmg, STOMP.knock); b.act = A.REST; b.at = .6; } else { b.act = A.WALK; b.cool = rnd(.8, 1.4); } }
+      else if (b.act === A.CROUCH) { b.act = A.AIR; b.at = b.fly; b.from = { x: b.x, y: b.gy, z: b.z }; say(r, 'leap'); } else if (b.act === A.STOMP) { say(r, 'land', { x: f2(b.x), y: f2(b.gy), z: f2(b.z), r: STOMP.r }); shock(r, b, STOMP.r, STOMP.dmg, STOMP.knock); b.act = A.REST; b.at = .6; } else { b.act = A.WALK; b.cool = rnd(.8, 1.4); } }
     if (b.act === A.OPEN) aim = 1.1; }
   // the body follows the ground, the head follows the target, the hull slowly turns after it
   b.y = damp(b.y, b.gy, 7); const T = p && (b.see || b.act === A.GUN) ? p.s : b.last && b.st === ST.FIGHT ? b.last : null, m = aim * DT;
@@ -131,7 +133,7 @@ const act = (r, b, W) => {
   if (face !== null) { const k = (b.act === A.OPEN ? .5 : 1.5) * DT; b.a = wrap(b.a + clamp(wrap(face - b.a), -k, k)); }
   { const o = wrap(b.ta - b.a); if (Math.abs(o) > 1.1) b.ta = wrap(b.a + clamp(o, -1.1, 1.1)); }
 };
-const bang = (r, s) => { say(r, 'bang', { x: f2(s.x), y: f2(s.y), z: f2(s.z) }); r.blast(s.x, s.y + .3, s.z, { r: ROCKET.r, dmg: ROCKET.dmg, direct: 0, knock: ROCKET.knock }, 0, null, 0, 11, 0); };
+const bang = (r, s) => { say(r, 'bang', { x: f2(s.x), y: f2(s.y), z: f2(s.z) }); r.blast(s.x, s.y + .3, s.z, { r: ROCKET.r, dmg: ROCKET.dmg, direct: 0, knock: ROCKET.knock }, 0, null, 0, 12, 0); };
 const step = r => {
   const b = r.boss; if (!b) { if (due(r)) come(r); return; } const W = ways(); b.t -= DT;
   for (let i = b.shells.length - 1; i >= 0; i--) if ((b.shells[i].t -= DT) <= 0) bang(r, b.shells.splice(i, 1)[0]); for (let i = b.rings.length - 1; i >= 0; i--) if ((b.rings[i].t -= DT) <= 0) b.rings.splice(i, 1); if (!r.boss) return;

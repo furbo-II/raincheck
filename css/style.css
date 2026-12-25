@@ -110,3 +110,15 @@ html.touch #feed{left:calc(62px + var(--l));top:calc(14px + var(--bh) + var(--t)
 /* text over a bright street needs something dark behind it */
 #top::before{content:"";position:absolute;z-index:-1;inset:-34px -120px -26px;background:radial-gradient(closest-side,rgba(8,9,11,.62),rgba(8,9,11,.34) 55%,transparent)}#feed p{width:fit-content;margin-left:auto;margin-bottom:2px;background:rgba(11,12,14,.40);border-radius:3px}#feed p.me{background:rgba(11,12,14,.72)}html.touch #feed p{margin-left:0}
 #marks .l::before{content:"\2039\00a0"}#marks .r::after{content:"\00a0\203a"}
+
+/* the spider tank: name, strength and what to do about it */
+#boss{top:92px;left:50%;transform:translateX(-50%);width:min(380px,40vw);text-align:center;font-size:14px;--c:#ff6a3d}
+#boss b{display:block;font:800 19px/1.1 var(--head);letter-spacing:.02em}
+#boss i{display:block;height:7px;margin:4px 0 3px;background:rgba(12,13,15,.62);outline:1px solid rgba(255,255,255,.22);outline-offset:1px}
+#boss u{display:block;height:100%;background:var(--c);transition:width .12s linear}
+#boss.open{--c:#ffc14a}#boss.open span{color:#ffd488;font-weight:600}
+#boss.bad span{color:#ff8a66;font-weight:600}
+#marks .bmark{color:#ff8a66}
+html.touch #boss{top:calc(66px + var(--t));width:min(230px,34vw);font-size:12px}
+html.touch #boss b{font-size:15px}
+html.touch #boss i{height:5px;margin:3px 0 2px}

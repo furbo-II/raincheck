@@ -75,21 +75,21 @@ const PA = Array.from({ length: 6 }, () => V3()), LUM = [0, 0, 0];
 const debris = WRECK.debris = (x, y, z, hx, hy, hz, n, s, v, cols, o = {}) => {
   GFX.probe(x, y + .5, z, PA); for (const k of [0, 1, 2]) LUM[k] = .12 + PA.reduce((a, q) => a + q.getComponent(k), 0) / 4;
   for (let i = 0; i < n; i++) { const px = rnd(-1, 1), py = rnd(-1, 1), pz = rnd(-1, 1), c = cols[Math.random() * cols.length | 0], hot = Math.max(...c) > 1, q = v * rnd(.35, 1), a = o.flat ? [rnd(.5, 1.6), rnd(.5, 1.6), .1] : o.chip ? [rnd(.4, 1.2), rnd(.3, .8), rnd(.4, 1.2)] : [rnd(.3, 1.7), rnd(.15, .5), rnd(.3, 1.2)], l = Math.hypot(px, py, pz) || 1; const k = rnd(.55, 1.3);
-    const k2 = Math.pow(Math.random(), 1.7) * 1.25 + .3; bits.push({ x: x + px * hx, y: y + py * hy, z: z + pz * hz, vx: (px / l + (o.nx || 0)) * q + rnd(-.6, .6), vy: Math.abs(py / l) * q * .7 + rnd(.6, 2.6) * (o.up ?? 1) + (o.ny || 0) * q, vz: (pz / l + (o.nz || 0)) * q + rnd(-.6, .6), s: a.map(e => e * s * k2), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(0, 6), rnd(0, 6), rnd(0, 6))), w: [rnd(-11, 11), rnd(-11, 11), rnd(-11, 11)], c: hot ? c : c.map((e, j) => e * LUM[j] * k), t: (o.life || 3.4) * rnd(.7, 1.3), f: -99, n: i & 7 }); }
+    const k2 = Math.pow(Math.random(), 1.7) * 1.25 + .3; bits.push({ x: x + px * hx, y: y + py * hy, z: z + pz * hz, vx: (px / l + (o.nx || 0)) * q + rnd(-.6, .6), vy: Math.abs(py / l) * q * .7 + rnd(.6, 2.6) * (o.up ?? 1) + (o.ny || 0) * q, vz: (pz / l + (o.nz || 0)) * q + rnd(-.6, .6), s: a.map(e => e * s * k2 * (hot ? .42 : 1)), hot, T: 0, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(0, 6), rnd(0, 6), rnd(0, 6))), w: [rnd(-11, 11), rnd(-11, 11), rnd(-11, 11)], c: hot ? c : c.map((e, j) => e * LUM[j] * k), t: (o.life || 3.4) * rnd(.7, 1.3), f: -99, n: i & 7 }); }
   if (bits.length > GFX.debrisCap) bits.splice(0, bits.length - GFX.debrisCap);
 };
 const floor = (x, y, z) => { const h = SIM.ray(x, y + .05, z, 0, -1, 0, 14, 1); return h ? y + .05 - h.t : 0; };
 const fly = dt => {
   const D = GFX.debris; let n = 0; for (const b of bits) { b.t -= dt; if (b.t <= 0) continue; if (!b.rest) { b.vy -= 17 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.f === -99 || (++b.n & 7) === 0) b.f = floor(b.x, Math.max(b.y, b.f), b.z); const r = Math.min(...b.s) * .5; if (b.y < b.f + r) { b.y = b.f + r; b.vy = Math.abs(b.vy) > 1.2 ? -b.vy * .32 : 0; b.vx *= .55; b.vz *= .55; b.w = b.w.map(v => v * .5); if (!b.vy && Math.hypot(b.vx, b.vz) < .25) { b.rest = 1; } } b.q.multiply(Qt.setFromEuler(Eu.set(b.w[0] * dt, b.w[1] * dt, b.w[2] * dt))); }
-    const k = Math.min(1, b.t * 2.5); M.compose(V3(b.x, b.y, b.z), b.q, V3(b.s[0] * k, b.s[1] * k, b.s[2] * k)); M.toArray(D.instanceMatrix.array, n * 16); D.instanceColor.array.set(b.c, n * 3); n++; }
+    const k = Math.min(1, b.t * 2.5); M.compose(V3(b.x, b.y, b.z), b.q, V3(b.s[0] * k, b.s[1] * k, b.s[2] * k)); M.toArray(D.instanceMatrix.array, n * 16); if (b.hot) { b.T += dt; const h = Math.exp(-b.T * 2.6); D.instanceColor.array.set([b.c[0] * h + .03, b.c[1] * h * h + .028, b.c[2] * h * h + .027], n * 3); } else D.instanceColor.array.set(b.c, n * 3); n++; }
   bits = bits.filter(b => b.t > 0); D.count = n; D.visible = n > 0; D.instanceMatrix.needsUpdate = D.instanceColor.needsUpdate = true;
 };
 // little pieces of wall where a shot lands
 WRECK.chips = (x, y, z, nx, ny, nz, big) => debris(x + nx * .04, y + ny * .04, z + nz * .04, .03, .03, .03, big ? 7 : 2, big ? .06 : .034, big ? 4 : 2.2, [[.20, .19, .21], [.13, .13, .15], [.26, .24, .24]], { nx, ny, nz, chip: 1, life: big ? 2.4 : 1.1, up: ny < -.5 ? 0 : .7 });
 
 // ---------- fire
-const fireball = WRECK.fireball = (x, y, z, big) => {
-  const F = GAME.fx, S = GAME.s, k = big ? 1.45 : 1; SND.play('blast', [x, y, z], big ? 1.7 : 1.3); F.flash(x, y + 1, z, 17 * k, ORANGE, 13 * k, .6);
+const fireball = WRECK.fireball = (x, y, z, big, mute) => {
+  const F = GAME.fx, S = GAME.s, k = big ? 1.45 : 1; if (!mute) SND.play('blast', [x, y, z], big ? 1.7 : 1.3); F.flash(x, y + 1, z, 17 * k, ORANGE, 13 * k, .6);
   S.parts.push({ x, y: y + .5, z, vx: 0, vy: 0, vz: 0, l: .15, L: .15, s: 3.6 * k, c: [1, .8, .5], g: 0, k: 0, i: 3 }); const h = SIM.ray(x, y + .4, z, 0, -1, 0, 3); if (h) GFX.decal(x, y + .4 - h.t, z, h.nx, h.ny, h.nz, 2.3 * k, [1.4, .45, .06]);
   for (let i = 0; i < 14 * k; i++) { const a = rnd(0, 6.283), q = rnd(.2, 1.3) * k; F.smoke(x + Math.cos(a) * q, y + rnd(.2, 1.8) * k, z + Math.sin(a) * q, rnd(.6, 1.15) * k, [.022, .018, .021], rnd(1.1, 2.2)); }
   for (let i = 0; i < 15 * k; i++) { const a = i * 2.4 + rnd(-.4, .4), q = rnd(.6, 3.2) * k, L = rnd(.4, .85); S.parts.push({ x: x + Math.cos(a) * .35 * k, y: y + rnd(.1, .9) * k, z: z + Math.sin(a) * .35 * k, vx: Math.cos(a) * q, vy: rnd(.5, 3.2) * k, vz: Math.sin(a) * q, l: L, L, s: rnd(.55, 1) * k, gr: 1.1 * k, c: i % 3 ? FIRE : [1, .55, .16], g: -1, k: 5, i: 1.7, r: rnd(0, 6) }); }
