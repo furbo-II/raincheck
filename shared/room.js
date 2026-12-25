@@ -2,7 +2,7 @@
 // One match: rules, scoring, bots, hit detection with lag compensation. Lives in the host's page (or in Node for tests).
 // Talks to the outside only through send(playerId, message), so it does not care how players are connected.
 (root => {
-const { MAP, SIM, NAV, BREAKS, CORE } = root, { K, DT, WEAPONS, EV, EYE } = SIM;
+const { MAP, SIM, NAV, BREAKS, CORE, BOSS } = root, { K, DT, WEAPONS, EV, EYE } = SIM;
 const ZONES = [
   { name: 'Plaza', x0: -9, z0: -7, x1: 9, z1: 7, y0: -.5, y1: 3.4 },
   { name: 'Noodle bar', x0: -28, z0: -20, x1: -14, z1: -8, y0: -.5, y1: 3.9 },
@@ -33,7 +33,7 @@ class Room {
   fresh() {
     this.state = 'play'; this.left = this.o.time; this.zi = Math.floor(Math.random() * ZONES.length); this.zn = this.pickZone(); this.zt = ZTIME; this.zs = 0; this.zo = 0;
     this.picks = MAP.pickups.map((p, i) => ({ ...p, i, at: p.t === 'over' ? 20 : 0 })); this.proj = []; this.sky = []; this.brk = MAP.brk.map(b => { BREAKS.set(b.id, 0); return { hp: b.K.hp, t: 0, by: 0 }; });
-    if (this.o.mode === 'core') CORE.reset(this); for (const p of this.pl.values()) { p.score = p.kills = p.deaths = p.cap = p.streak = p.strike = 0; }
+    if (this.o.mode === 'core') CORE.reset(this); BOSS.reset(this); for (const p of this.pl.values()) { p.score = p.kills = p.deaths = p.cap = p.streak = p.strike = 0; }
   }
   pickZone() { let n; do n = Math.floor(Math.random() * ZONES.length); while (n === this.zi || n === this.zp); return n; }
   all(m, not) { for (const p of this.pl.values()) if (!p.bot && p.id !== not) this.send(p.id, m); }
@@ -85,7 +85,7 @@ class Room {
     if (this.tick % 30 === 0) this.all({ k: 'sc', ps: this.roster(), left: +this.left.toFixed(1) });
   }
   rules() {
-    this.left -= DT; if (this.core) CORE.step(this); else this.zone1(); this.pickups(); this.finish();
+    this.left -= DT; if (this.core) CORE.step(this); else this.zone1(); BOSS.step(this); this.pickups(); this.finish();
   }
   zone1() {
     this.zt -= DT; if (this.zt <= 0) { this.zp = this.zi; this.zi = this.zn; this.zn = this.pickZone(); this.zt = ZTIME; this.zo = 0; this.zs = 0; this.all({ k: 'zone', z: this.zone() }); }
@@ -102,7 +102,7 @@ class Room {
   finish() {
     let win = null; if (this.core) win = CORE.over(this); else if (this.o.teams) { const s = [0, 0]; for (const p of this.pl.values()) s[p.team] += p.score; if (Math.max(...s) >= this.o.goal * 2 || this.left <= 0) win = { tm: s[0] >= s[1] ? 0 : 1 }; }
     else { const top = [...this.pl.values()].sort((a, b) => b.score - a.score || b.kills - a.kills)[0]; if (top && (top.score >= this.o.goal || this.left <= 0)) win = { id: top.id }; }
-    if (win) { this.state = 'end'; this.left = 11; this.all({ k: 'end', win, ps: this.roster(), left: this.left }); }
+    if (win) { this.state = 'end'; this.left = 11; this.boss = null; this.all({ k: 'end', win, ps: this.roster(), left: this.left }); }
   }
   spawn(p) {
     let best = null, bs = -1e9; for (const s of MAP.spawns) { let d = 60; for (const q of this.pl.values()) if (q !== p && q.hp > 0 && !(this.o.teams && q.team === p.team)) { let e = Math.hypot(q.s.x - s.x, q.s.z - s.z); if (e < 45 && SIM.los(q.s.x, q.s.y + EYE, q.s.z, s.x, s.y + 1.2, s.z)) e *= .35; d = Math.min(d, e); } const z = ZONES[this.zi], near = d; d = Math.min(d, 26) - Math.abs(Math.hypot((z.x0 + z.x1) / 2 - s.x, (z.z0 + z.z1) / 2 - s.z) - 22) * .25 + Math.random() * 5; if (this.core) d = CORE.spawnAt(this, p, s, near) + Math.random() * 5; if (d > bs) { bs = d; best = s; } }
@@ -132,14 +132,14 @@ class Room {
     this.all({ k: 'fire', id: p.id, w: s.w, x: ox, y: oy, z: oz, a: s.yaw, p: s.pitch, q: c.seq, bl: s.bloom, zm: c.b & K.ZOOM ? 1 : 0 }, p.id);
     const f = SIM.pellets(w, s.yaw, s.pitch, s.bloom, c.b & K.ZOOM, c.seq);
     if (w.proj) { const d = f[0], j = { id: this.pid++, by: p.id, x: ox + d[0] * .6, y: oy + d[1] * .6 - .1, z: oz + d[2] * .6, vx: d[0] * w.proj.v, vy: d[1] * w.proj.v, vz: d[2] * w.proj.v, life: w.proj.life, over: p.over > 0 }; this.proj.push(j); this.all({ k: 'proj', j, by: p.id }); s.bloom = 0; return; }
-    const t = p.bot ? this.t : Math.max(this.t - .4, Math.min(this.t, c.t || this.t)), hit = new Map();
+    const t = p.bot ? this.t : Math.max(this.t - .4, Math.min(this.t, c.t || this.t)), hit = new Map(), B = this.boss && BOSS.past(this.boss, t); let bd = 0, bw = 0, bh = null;
     for (const d of f) {
       const wh = SIM.ray(ox, oy, oz, ...d, w.range, 1), max = wh ? wh.t : w.range, dm = w.dmg * SIM.falloff(w, max) * (p.over > 0 ? 2 : 1); let stop = max; const hs = [], wb = wh && wh.b.brk;
       for (const q of this.pl.values()) if (q.hp > 0 && this.foe(p, q)) { const P = this.posAt(q, t), h = SIM.rayPlayer(ox, oy, oz, ...d, max, P.x, P.y, P.z); if (h) hs.push([h, q]); }
-      hs.sort((a, b) => a[0].t - b[0].t); if (hs.length && !w.pierce) stop = hs[0][0].t; for (const b of BREAKS.along(ox, oy, oz, ...d, stop)) this.crack(b, dm, p.id); if (wb && stop === max) this.crack(wb, dm, p.id);
+      hs.sort((a, b) => a[0].t - b[0].t); const T = B && BOSS.ray(B, ox, oy, oz, ...d, hs.length && !w.pierce ? hs[0][0].t : max); if (T) { const m = BOSS.worth(T.part, this.boss.vent > .5); bd += w.dmg * m * SIM.falloff(w, T.t); bw |= m > 1; bh = [ox + d[0] * T.t, oz + d[2] * T.t]; stop = T.t; while (hs.length && hs[hs.length - 1][0].t > T.t) hs.pop(); } else if (hs.length && !w.pierce) stop = hs[0][0].t; for (const b of BREAKS.along(ox, oy, oz, ...d, stop)) this.crack(b, dm, p.id); if (wb && stop === max) this.crack(wb, dm, p.id);
       for (const [h, q] of w.pierce ? hs : hs.slice(0, 1)) { const m = hit.get(q) || { d: 0, head: 0 }; m.d += w.dmg * (h.head ? w.head : 1) * SIM.falloff(w, h.t); m.head |= h.head; hit.set(q, m); }
     }
-    s.bloom = Math.min(w.bloomMax, s.bloom + w.bloom);
+    s.bloom = Math.min(w.bloomMax, s.bloom + w.bloom); if (bd) BOSS.hurt(this, p, bd * (p.over > 0 ? 2 : 1), bw, ...bh);
     for (const [q, m] of hit) this.hurt(q, p, m.d * (p.over > 0 ? 2 : 1), m.head, ox, oz, s.w, w.push);
   }
   hurt(q, p, d, head, fx, fz, w, push = 0) {
@@ -161,7 +161,7 @@ class Room {
       p.kills++; p.streak++; pts = 5; if (q.inz) { pts += 3; tags.push('Zone clear'); } if (had) { pts += 5; tags.push('Core stopped'); } if (w === 6) tags.push('Over the edge'); if (p.over > 0) tags.push('Overdrive'); if (head) { pts++; tags.push('Headshot'); } if (this.t - p.lastK < 4) { p.multi++; pts += 2; tags.push(['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Unstoppable'][Math.min(5, p.multi)]); } else p.multi = 1; p.lastK = this.t; if (end >= 4) { pts += 3; tags.push('Streak ended'); } if (p.streak === 5) tags.push('Five in a row'); if (p.streak % 3 === 0 && !p.strike) { p.strike = 1; if (!p.bot) this.send(p.id, { k: 'strike', v: 1 }); }
       p.score += pts; if (p.hp > 0) p.hp = Math.min(100, p.hp + 20);
       for (const [id, t] of q.dmgBy) { const a = this.pl.get(id); if (a && a !== p && this.t - t < 5) { a.score += 2; if (!a.bot) this.send(a.id, { k: 'assist', id: q.id }); } }
-    } else q.score = Math.max(0, q.score - 2);
+    } else if (w !== 11) q.score = Math.max(0, q.score - 2);
     this.all({ k: 'die', id: q.id, by: p ? p.id : 0, w, head: head ? 1 : 0, pts, tags, x: q.s.x, y: q.s.y, z: q.s.z, vx: q.s.vx, vz: q.s.vz });
   }
   stepProj() {
@@ -170,13 +170,14 @@ class Room {
       const own = this.pl.get(j.by), P = WEAPONS[3].proj; j.vy -= P.g * DT; const v = Math.hypot(j.vx, j.vy, j.vz), d = [j.vx / v, j.vy / v, j.vz / v], len = v * DT; let t = len + 1, who = null;
       const h = SIM.ray(j.x, j.y, j.z, ...d, len + .1); if (h) t = h.t;
       for (const q of this.pl.values()) if (q.hp > 0 && (q.id !== j.by || j.life < P.life - .3) && !(own && this.o.teams && q.team === own.team)) { const r = SIM.rayPlayer(j.x, j.y, j.z, ...d, len + .3, q.s.x, q.s.y, q.s.z); if (r && r.t < t) { t = r.t; who = q; } }
+      const T = own && this.boss && BOSS.ray(this.boss, j.x, j.y, j.z, ...d, Math.min(t, len + .3)); if (T) { t = T.t; who = null; }
       j.life -= DT; if (t > len && j.life > 0) { j.x += j.vx * DT; j.y += j.vy * DT; j.z += j.vz * DT; continue; }
-      const k = Math.max(0, Math.min(t, len) - .12), x = j.x + d[0] * k, y = j.y + d[1] * k, z = j.z + d[2] * k; this.proj.splice(i, 1); this.all({ k: 'boom', id: j.id, x, y, z }); this.blast(x, y, z, { ...P, dmg: WEAPONS[3].dmg }, j.by, who, j.over, 3, .4);
+      const k = Math.max(0, Math.min(t, len) - .12), x = j.x + d[0] * k, y = j.y + d[1] * k, z = j.z + d[2] * k; this.proj.splice(i, 1); this.all({ k: 'boom', id: j.id, x, y, z }); if (T) { const m = BOSS.worth(T.part, this.boss.vent > .5); BOSS.hurt(this, own, 40 * m * (j.over ? 2 : 1), m > 1, x, z); } this.blast(x, y, z, { ...P, dmg: WEAPONS[3].dmg }, j.by, who, j.over, 3, .4);
     }
   }
   // an explosion: players, then everything breakable near it. self is the share of damage its owner takes
   blast(x, y, z, P, by, who, over, w, self) {
-    const own = this.pl.get(by); {
+    const own = this.pl.get(by); BOSS.blast(this, own, x, y, z, P, over); {
       for (const q of this.pl.values()) if (q.hp > 0) {
         const dx = q.s.x - x, dy = q.s.y + .9 - y, dz = q.s.z - z, r = Math.hypot(dx, dy, dz), me = q.id === by; if (r > P.r || q !== who && !SIM.los(x, y, z, q.s.x, q.s.y + .9, q.s.z) && !SIM.los(x, y, z, q.s.x, q.s.y + 1.6, q.s.z)) continue;
         const f = q === who ? 1 : 1 - Math.max(0, r - .8) / (P.r - .8) * .8; const kn = P.knock * f * (me ? 1 : .6) / (r || 1); if (me || !(own && this.o.teams && q.team === own.team)) { q.s.vx += dx * kn; q.s.vy += Math.max(dy, .3) * kn * .8; q.s.vz += dz * kn; q.s.g = 0; }
@@ -197,6 +198,7 @@ class Room {
   land(b, s) {
     const L = b.low, by = this.pl.get(s.by); s.t = b.K.back;
     for (const q of this.pl.values()) if (q.hp > 0 && q.s.x > L.x0 - .3 && q.s.x < L.x1 + .3 && q.s.z > L.z0 - .3 && q.s.z < L.z1 + .3 && q.s.y > L.y0 - 1 && q.s.y < L.y1) { q.prot = 0; q.sh = 0; this.hurt(q, !by || by === q ? q : this.foe(by, q) ? by : q, 999, 0, b.x, b.z, 8); }
+    { const B = this.boss; if (B && by && B.x > L.x0 - 1.4 && B.x < L.x1 + 1.4 && B.z > L.z0 - 1.4 && B.z < L.z1 + 1.4 && Math.abs(B.y - L.y0) < 2) BOSS.hurt(this, by, 900, 1, b.x, b.z); }
     for (const o of MAP.brk) if (o !== b && o.x0 < L.x1 && o.x1 > L.x0 && o.z0 < L.z1 && o.z1 > L.z0 && o.y0 < L.y1 && o.y1 > L.y0) this.crack(o, 999, s.by, 1);
     for (const q of this.pl.values()) if (q.hp > 0) { const dx = q.s.x - b.x, dz = q.s.z - b.z, r = Math.hypot(dx, dz) || 1; if (r < 6 && Math.abs(q.s.y - L.y0) < 2) { const k = 7 * (1 - r / 7); q.s.vx += dx / r * k; q.s.vz += dz / r * k; q.s.vy += 2.5; q.s.g = 0; } }
     BREAKS.set(b.id, 2);
@@ -214,21 +216,22 @@ class Room {
   snap() {
     const ps = [], z = this.zone(); for (const p of this.pl.values()) if (p.hp > 0) ps.push({ id: p.id, x: p.s.x, y: p.s.y, z: p.s.z, a: p.s.yaw, p: p.s.pitch, w: p.s.w, f: (p.s.g ? 1 : 0) | (p.s.rel > 0 ? 2 : 0) | (p.prot > 0 ? 4 : 0) | (p.over > 0 ? 8 : 0) | (p.s.dashT > 0 ? 16 : 0) | (p.seen ? 32 : 0) | (p.sh > 0 ? 64 : 0) });
     const bk = BREAKS.pack(); let pk = 0; for (const k of this.picks) if (k.at <= 0) pk |= 1 << k.i;
-    for (const p of this.pl.values()) if (!p.bot) this.send(p.id, { k: 's', t: this.t, ps, z, pk, bk, ack: p.ack, hp: Math.max(0, p.hp), sh: p.sh, ov: p.over, resp: p.hp > 0 ? 0 : Math.max(0, p.resp), me: p.hp > 0 ? p.s : null, c: this.core || null }, 1);
+    for (const p of this.pl.values()) if (!p.bot) this.send(p.id, { k: 's', t: this.t, ps, z, pk, bk, ack: p.ack, hp: Math.max(0, p.hp), sh: p.sh, ov: p.over, resp: p.hp > 0 ? 0 : Math.max(0, p.resp), me: p.hp > 0 ? p.s : null, c: this.core || null, bo: this.boss ? BOSS.pack(this.boss) : null }, 1);
   }
   // ---- bots
   think(p) {
-    const b = p.bot, s = p.s, D = DIFF[this.o.diff] || DIFF[1], z = ZONES[this.zi]; b.think -= DT; let keys = 0; const ex = s.x, ey = s.y + EYE, ez = s.z;
+    const b = p.bot, s = p.s, D = DIFF[this.o.diff] || DIFF[1], z = ZONES[this.zi], B = this.boss && this.boss.st === 2 ? this.boss : null, fan = B && b.trait < (this.core ? .25 : .7); b.think -= DT; let keys = 0; const ex = s.x, ey = s.y + EYE, ez = s.z;
     if (b.think <= 0) { // choose target and destination a few times a second
       b.think = .14 + Math.random() * .08; let best = null, bd = 150; const crowd = q => { let n = 0; for (const o of this.pl.values()) if (o.bot && o !== p && o.hp > 0 && o.bot.tgt === q.id) n++; return n; };
       for (const q of this.pl.values()) if (q.hp > 0 && this.foe(p, q) && q.prot <= 0) { const dx = q.s.x - ex, dz = q.s.z - ez, d = Math.hypot(dx, dz), ang = Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)); const know = q.id === b.tgt || b.hurt === q.id && this.t - b.hurtT < 1.5; if (d > 60 || (!know && ang > 1.15 && d > 5)) continue; if (!SIM.los(ex, ey, ez, q.s.x, q.s.y + 1.45, q.s.z) && !SIM.los(ex, ey, ez, q.s.x, q.s.y + .7, q.s.z)) continue; const v = d + (q.inz ? -8 : 0) + (q.id === b.tgt ? -6 : 0) + (q.s.load ? -18 : 0) + q.hp * .05 + (q.bot || q.id === b.tgt || crowd(q) < D.gang ? 0 : 200); if (v < bd) { bd = v; best = q; } }
+      if (B) { const d = Math.hypot(B.x - ex, B.z - ez), v = d + (fan ? -7 : 14) - (b.tgt === BOSS.ID ? 6 : 0) - (B.tgt === p.id ? 8 : 0); if (d < 60 && v < bd && SIM.los(ex, ey, ez, B.x, B.y + 2.4, B.z)) best = B.body; } // the spider tank
       if (best) { if (b.tgt !== best.id) { b.tgt = best.id; b.see = 0; b.ex = (Math.random() - .5) * 6 * D.err; b.ey = (Math.random() - .5) * 4 * D.err; } b.last = { x: best.s.x, y: best.s.y, z: best.s.z, t: this.t }; }
       else if (b.tgt && this.t - (b.last?.t || 0) > .6) b.tgt = null;
       if (best && !s.load && s.g && this.t > (b.hideT || 0) && (s.rel > .5 || p.hp < 45) && D.react < 1) { b.hideT = this.t + 5; const c = this.cover(p, best); if (c) { b.path = c; b.pi = 1; b.stuck = 0; b.hide = b.re = this.t + 1 + Math.random() * .8; } }
       if (!(b.esc > 0) && !(this.t < b.hide) && (!b.path || b.pi >= b.path.length || this.t > b.re)) {
         let g = null; const low = p.hp < 45 && !s.load, inz = !this.core && inZone(z, s);
         if (low || !s.load && Math.random() < .12) { let dd = low ? 30 : 14; for (const k of this.picks) if (k.at <= 0 && (k.t !== 'health' || p.hp < 80) && (k.t !== 'shield' || p.sh < 40)) { const d = Math.hypot(k.x - s.x, k.z - s.z) + Math.abs(k.y - s.y) * 2; if (d < dd) { dd = d; g = NAV.nearest(k.x, k.y, k.z); } } }
-        if (!g && this.core) g = CORE.goal(this, p);
+        if (!g && fan && !s.load && Math.random() < .8) { const a = Math.random() * 6.283; g = NAV.nearest(B.x + Math.cos(a) * 10, B.y, B.z + Math.sin(a) * 10); } if (!g && this.core) g = CORE.goal(this, p);
         if (!g && b.trait > .72 && b.last && this.t - b.last.t < 4 && !inz) g = NAV.nearest(b.last.x, b.last.y, b.last.z);
         if (!g && !inz && b.trait > .9 && Math.random() < .4) g = NAV.reach[Math.floor(Math.random() * NAV.reach.length)];
         if (!g) { const Z = this.zt < 7 && Math.random() < .5 ? ZONES[this.zn] : z; g = Z.nodes[Math.floor(Math.random() * Z.nodes.length)]; }
@@ -236,10 +239,10 @@ class Room {
       }
     }
     if (b.sense === undefined || (b.sense -= DT) <= 0) { // what is about to blow up near me, and what could I blow up next to my target
-      b.sense = .15; b.run = null; let near = 7.5; for (const o of MAP.brk) if (o.st === 1 && (o.K.blast || o.low)) { const d = Math.hypot(o.x - s.x, o.z - s.z); if (d < near) { near = d; b.run = o; } } for (const j of this.proj) if (j.n && j.life < 1.3) { const d = Math.hypot(j.x - s.x, j.z - s.z); if (d < Math.min(near, 6) && Math.abs(j.y - s.y) < 3) { near = d; b.run = j; } } if (b.run && D.react > .5 && (b.run.id | 0) % 2) b.run = null;
-      b.bomb = null; const e = b.tgt && this.pl.get(b.tgt); if (e && e.hp > 0) for (const o of MAP.brk) if (!o.st && (o.low ? Math.hypot(o.x - e.s.x, o.z - e.s.z) < 2 && Math.abs(o.floor - e.s.y) < 1 : o.K.blast && Math.hypot(o.x - e.s.x, o.z - e.s.z) < 3.4 && Math.abs(o.y0 - e.s.y) < 1.5) && Math.hypot(o.x - s.x, o.z - s.z) > 7 && (o.k !== 'car' || this.brk[o.id].hp < 90)) { const h = SIM.ray(ex, ey, ez, ...unit(o.x - ex, o.y - ey, o.z - ez), 60, 1); if (h && h.b.brk === o) { b.bomb = o; break; } }
+      b.sense = .15; b.run = null; let near = 7.5; for (const o of MAP.brk) if (o.st === 1 && (o.K.blast || o.low)) { const d = Math.hypot(o.x - s.x, o.z - s.z); if (d < near) { near = d; b.run = o; } } for (const j of this.proj) if (j.n && j.life < 1.3) { const d = Math.hypot(j.x - s.x, j.z - s.z); if (d < Math.min(near, 6) && Math.abs(j.y - s.y) < 3) { near = d; b.run = j; } } if (this.boss) { for (const o of this.boss.rings) { const d = Math.hypot(o.x - s.x, o.z - s.z); if (d < o.r + .7 && d < near && Math.abs(o.y - s.y) < 2.5) { near = d; b.run = o; } } if (!b.run && B && Math.hypot(B.x - s.x, B.z - s.z) < 4.5) b.run = B; } if (b.run && D.react > .5 && (b.run.id | 0) % 2) b.run = null;
+      b.bomb = null; const e = b.tgt === BOSS.ID ? B && B.body : this.pl.get(b.tgt); if (e && e.hp > 0) for (const o of MAP.brk) if (!o.st && (o.low ? Math.hypot(o.x - e.s.x, o.z - e.s.z) < 2 && Math.abs(o.floor - e.s.y) < 1 : o.K.blast && Math.hypot(o.x - e.s.x, o.z - e.s.z) < 3.4 && Math.abs(o.y0 - e.s.y) < 1.5) && Math.hypot(o.x - s.x, o.z - s.z) > 7 && (o.k !== 'car' || this.brk[o.id].hp < 90)) { const h = SIM.ray(ex, ey, ez, ...unit(o.x - ex, o.y - ey, o.z - ez), 60, 1); if (h && h.b.brk === o) { b.bomb = o; break; } }
     }
-    const q = b.tgt && this.pl.get(b.tgt); let wantYaw = b.yaw, wantP = 0, mx = 0, mz = 0; const tgt = q && q.hp > 0 ? q : null;
+    const q = b.tgt === BOSS.ID ? B && B.body : this.pl.get(b.tgt); let wantYaw = b.yaw, wantP = 0, mx = 0, mz = 0; const tgt = q && q.hp > 0 ? q : null;
     if (b.path && b.pi < b.path.length) {
       let e = b.path[b.pi]; let dx = e.n.x - s.x, dz = e.n.z - s.z; const next = b.path[b.pi + 1];
       if (e.k === 3 && b.pi) { const a = b.path[b.pi - 1].n; const pd = MAP.pads.reduce((m, d) => Math.hypot(d.x - a.x, d.z - a.z) < Math.hypot(m.x - a.x, m.z - a.z) ? d : m); if (s.y < 1 && s.g) { dx = pd.x - s.x; dz = pd.z - s.z; } }
@@ -252,10 +255,10 @@ class Room {
     if (b.esc > 0) { b.esc -= DT; mx = Math.sin(b.ea); mz = Math.cos(b.ea); if (s.g && !tgt && Math.random() < .01) keys |= K.JUMP; } // stuck twice in one place, or no way to walk from here: a few steps anywhere
     const px = mx, pz = mz;
     if (tgt) {
-      const dx = tgt.s.x - ex, dz = tgt.s.z - ez, d = Math.hypot(dx, dz), W = WEAPONS[s.w]; b.see += DT; b.wt = (b.wt || 0) - DT;
+      const Q = tgt.boss ? BOSS.aim(B, s) : tgt.s, dx = Q.x - ex, dz = Q.z - ez, d = Math.hypot(dx, dz), W = WEAPONS[s.w]; b.see += DT; b.wt = (b.wt || 0) - DT;
       if (b.wt <= 0) { b.wt = 1.2 + Math.random() * 1.5; b.w = !this.o.arsenal && this.o.only !== undefined ? this.o.only : d < 8 ? 1 : d > 26 ? (Math.random() < .6 ? 2 : 0) : [0, 0, 3, 1, 2][Math.floor(Math.random() * (d < 14 ? 4 : 3))]; }
       let lead = W.proj ? d / W.proj.v : 0; b.ex += (Math.random() - .5) * D.err * .5 - b.ex * DT * 1.6; b.ey += (Math.random() - .5) * D.err * .35 - b.ey * DT * 1.6;
-      const tx = dx + tgt.s.vx * lead, tz = dz + tgt.s.vz * lead, ty = tgt.s.y + (W.proj ? .35 : 1.12 + (this.o.diff > 1 ? .2 : 0)) - ey + (W.proj ? .5 * W.proj.g * lead * lead : 0), hd = Math.hypot(tx, tz);
+      const tx = dx + tgt.s.vx * lead, tz = dz + tgt.s.vz * lead, ty = Q.y + (tgt.boss ? 0 : W.proj ? .35 : 1.12 + (this.o.diff > 1 ? .2 : 0)) - ey + (W.proj ? .5 * W.proj.g * lead * lead : 0), hd = Math.hypot(tx, tz);
       wantYaw = Math.atan2(-tx, -tz) + b.ex; wantP = Math.atan2(ty, hd) + b.ey; if (b.bomb && !b.bomb.st && b.trait > .75 - D.fire * .6 && !W.proj) { const bx = b.bomb.x - ex, bz = b.bomb.z - ez; wantYaw = Math.atan2(-bx, -bz) + b.ex * .5; wantP = Math.atan2(b.bomb.y - ey, Math.hypot(bx, bz)) + b.ey * .5; }
       b.nt = (b.nt ?? 4 + Math.random() * 8) - DT; if (b.nt <= 0 && s.gc <= 0 && d > 9 && d < 21 && b.see > D.react && Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)) < .15) { const a = this.lob(b, s, ex, ey, ez, tgt.s, Math.atan2(-dx, -dz)); if (a === null) b.nt = .7; else if (a !== undefined) { b.nt = [26, 10, 5][this.o.diff] + Math.random() * 10; keys |= K.NADE; wantP = b.pitch = a; wantYaw = b.yaw = Math.atan2(-dx, -dz); } } else b.lob = null;
       const off = Math.abs(wrap(wantYaw - b.yaw)) + Math.abs(wantP - b.pitch);
