@@ -235,7 +235,7 @@ void main(){ vec2 c=v-.5; float r=length(c*vec2(1.,.8)); vec2 o=c*r*r*(.006+hurt
 GFX.init = async (canvas, progress = () => { }) => {
   const r = GFX.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; THREE.ColorManagement.enabled = false;
   progress(.1, 'Painting surfaces'); await new Promise(q => setTimeout(q, 20)); try { await Promise.race([document.fonts.load('800 40px "Big Shoulders Display"'), new Promise(q => setTimeout(q, 2500))]); } catch { }
-  await TEX.load(); [U.uTexA.value, U.uTexB.value] = await TEX.make(); U.uSign.value = TEX.signs(); U.uSheet.value = GFX.sheet(); GFX.viewGuns(); GFX.robotGeo(); await new Promise(q => setTimeout(q, 20));
+  await TEX.load(); [U.uTexA.value, U.uTexB.value] = await TEX.make(); U.uSign.value = TEX.signs(); U.uSheet.value = GFX.sheet(); GFX.viewGuns(); GFX.worldGuns(); GFX.robotGeo(); await new Promise(q => setTimeout(q, 20));
   const sc = GFX.scene = new THREE.Scene(), W = GFX.world = new THREE.Group(); sc.add(W); GFX.cam = new THREE.PerspectiveCamera(80, 1, .05, 260);
   const mesh = (g, m, o = 0) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = o; W.add(q); return q; };
   mesh(new THREE.IcosahedronGeometry(1, 3), GFX.mat.sky, 5); GFX.holo = mesh(holoGeo(), GFX.mat.holo, 8);

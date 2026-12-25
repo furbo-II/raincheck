@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Saira+Semi+Condensed:wght@400;500;600&display=swap">
 <script>
-const V = '1798158184';
+const V = '1798161318';
 document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
 </script>
 </head>
@@ -17,7 +17,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
 <canvas id="view"></canvas>
 <div id="hud" hidden>
   <div id="top"><div id="zone"><b id="zname"></b><span id="zstate"></span><i id="zbar"><u></u></i></div><div id="clock"></div></div>
-  <ol id="board"></ol>
+  <div id="board"><p id="bgoal"></p><ol id="ranks"></ol></div>
   <div id="feed" aria-live="off"></div>
   <div id="cross"><i></i><i></i><i></i><i></i><b></b></div><div id="hitm"></div><div id="scope"></div>
   <div id="marks"></div><div id="hurtdir"></div>
@@ -85,6 +85,7 @@ for (const f of [
   'js/audio',
   'js/net',
   'js/game',
+  'js/scores',
   'js/corerun',
   'js/cine',
   'js/career',

@@ -7,21 +7,24 @@ const B = [['fire', 'Fire', K.FIRE, 'M12 2v5M12 17v5M2 12h5M17 12h5M12 11.9v.2M1
 el.innerHTML = '<i id="stick" hidden><u></u></i><div id="pads">' + B.map(([id, n, , d]) => `<b class="tb" id="t-${id}" data-b="${id}" aria-label="${n}">${P(d)}</b>`).join('') + '</div><b class="tb" id="t-pause" data-b="pause" aria-label="Pause"><i></i><i></i></b><b id="t-score" data-b="score" aria-label="Scores"></b>';
 $('hud').append(el); const bits = Object.fromEntries(B.map(([id, , b]) => [id, b])), T = new Map(), stick = $('stick'), knob = stick.firstChild; let zoom = false, move = 0, arm = 0;
 const R = 54, clear = () => { T.clear(); move = 0; zoom = false; stick.hidden = true; for (const e of el.querySelectorAll('.on')) e.classList.remove('on'); };
+const walks = () => [...T.values()].some(o => o.k === 'move'), walk = (id, x, y) => { T.set(id, { k: 'move', x, y }); stick.hidden = false; stick.style.transform = `translate(${x}px,${y}px)`; knob.style.transform = ''; };
 const down = t => {
   const e = t.target.closest?.('[data-b]'), b = e?.dataset.b, w = t.target.closest?.('#arms div');
-  if (b === 'pause') return GAME.pause(); if (b === 'score') { $('tab').hidden = !$('tab').hidden; return; } if (w) return GAME.pick([...w.parentNode.children].indexOf(w));
+  if (b === 'pause') return GAME.pause(); if (w) return GAME.pick([...w.parentNode.children].indexOf(w));
   if (b === 'zoom') { zoom = !zoom; e.classList.toggle('on', zoom); T.set(t.identifier, { k: 'look', x: t.clientX, y: t.clientY }); return; }
+  if (b === 'score') { T.set(t.identifier, { k: 'tap', x: t.clientX, y: t.clientY }); return; }
   if (b) { e.classList.add('on'); T.set(t.identifier, { k: 'look', b, e, x: t.clientX, y: t.clientY }); arm |= bits[b]; return; }
-  if (t.clientX < innerWidth * .45 && ![...T.values()].some(o => o.k === 'move')) { T.set(t.identifier, { k: 'move', x: t.clientX, y: t.clientY }); stick.hidden = false; stick.style.transform = `translate(${t.clientX}px,${t.clientY}px)`; knob.style.transform = ''; }
+  if (t.clientX < innerWidth * .45 && !walks()) walk(t.identifier, t.clientX, t.clientY);
   else T.set(t.identifier, { k: 'look', x: t.clientX, y: t.clientY });
 };
 const drag = t => {
   const o = T.get(t.identifier); if (!o) return; let dx = t.clientX - o.x, dy = t.clientY - o.y;
+  if (o.k === 'tap') { if (Math.hypot(dx, dy) > 12 && !walks()) walk(t.identifier, o.x, o.y); return; } // a thumb that slides on the ranking wants to walk
   if (o.k === 'look') { const n = performance.now(), v = Math.hypot(dx, dy) / Math.max(4, n - (o.n || n - 16)); o.n = n; GAME.look(dx, dy, .0046 * (1 + clamp((v - .5) * .6, 0, 1.1))); o.x = t.clientX; o.y = t.clientY; return; }
   const d = Math.hypot(dx, dy); if (d > R) { o.x += dx * (1 - R / d); o.y += dy * (1 - R / d); dx *= R / d; dy *= R / d; stick.style.transform = `translate(${o.x}px,${o.y}px)`; } // the stick follows a thumb that slides away
   knob.style.transform = `translate(${dx}px,${dy}px)`; const q = clamp((d - 7) / (R * .8 - 7), 0, 1) / (d || 1); move = SIM.stick(dx * q, -dy * q);
 };
-const up = t => { const o = T.get(t.identifier); if (!o) return; T.delete(t.identifier); if (o.k === 'move') { move = 0; stick.hidden = true; } o.e?.classList.remove('on'); };
+const up = t => { const o = T.get(t.identifier); if (!o) return; T.delete(t.identifier); if (o.k === 'tap') GAME.scores.show(); if (o.k === 'move') { move = 0; stick.hidden = true; } o.e?.classList.remove('on'); };
 const on = (n, f) => $('hud').addEventListener(n, e => { if (!GAME.on || GAME.paused) return; e.preventDefault(); for (const t of e.changedTouches) f(t); }, { passive: false }); on('touchstart', down); on('touchmove', drag); on('touchend', up); on('touchcancel', up);
 $('tab').addEventListener('touchstart', e => { e.preventDefault(); $('tab').hidden = true; }, { passive: false });
 const base = GAME.input; GAME.input = () => { let b = base(); if (!GAME.touch) return b; b |= (zoom ? K.ZOOM : 0); for (const o of T.values()) if (o.b) b |= bits[o.b]; return b | arm; }; GAME.sticks.push(() => move); const tapped = GAME.tapped; GAME.tapped = () => { tapped(); arm = 0; }; // a tap shorter than one frame still counts
