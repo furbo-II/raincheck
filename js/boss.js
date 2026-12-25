@@ -53,7 +53,7 @@ const B = GAME.boss = {
     const s = S(), P = s.P, e = $('boss'), on = !!at && at.st !== ST.LEAVE && at.cloak < .9; if (e.hidden === on) e.hidden = !on; if (!at) return; const d = Math.round(Math.hypot(at.x - P.x, at.z - P.z)), aimed = at.tgt === s.me && (at.act === A.LOCK || at.act === A.GUN), open = at.vent > .5 && at.st === ST.FIGHT;
     if (on) { K.bar('bossb', at.hp); const t = at.st === ST.DOWN ? 'About to blow' : open ? 'Flaps open: shoot its back' : aimed ? 'Aiming at you, take cover' : 'Weak spot: the lenses in front'; if (t !== shown) { shown = t; $('bosst').textContent = t; } const c = at.st === ST.DOWN || aimed ? 'bad' : open ? 'open' : ''; if (e.className !== c) e.className = c; }
     // no label on a tank you can see: its bar is on the screen already
-    const off = Math.abs(((Math.atan2(P.x - at.x, P.z - at.z) - s.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416); if ((look -= dt) < 0) { look = .25; plain = off < .6 && d < 38 && SIM.los(P.x, P.y + 1.6, P.z, at.x, at.y + 2.4, at.z); }
+    const off = Math.abs(((Math.atan2(P.x - at.x, P.z - at.z) - s.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416); if ((look -= GAME.dt) < 0) { look = .25; plain = off < .6 && d < 38 && SIM.los(P.x, P.y + 1.6, P.z, at.x, at.y + 2.4, at.z); }
     if (s.alive && at.st < ST.LEAVE && !plain && (d > 9 || aimed)) K.mark('boss', [at.x, at.y + 4.1, at.z], aimed ? 'Aiming at you' : `Spider tank ${d} m`, aimed ? 'emark' : 'bmark', null, 1);
     if (s.alive) { let n = null, b = 1e9; for (const r of rings) { const q = Math.hypot(r.x - P.x, r.z - P.z); if (q < r.r + .3 && Math.abs(r.y - P.y) < 2.6 && q < b) { b = q; n = r; } } if (n) K.mark('ring', [n.x, n.y + .6, n.z], n.big ? 'Shock wave, get out' : 'Rockets, get out', 'emark', null, 1); }
   },

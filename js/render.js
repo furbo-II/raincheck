@@ -22,7 +22,7 @@ uniform float uTime,uFlip,uFlash,uAir; uniform vec3 uCam; uniform vec4 uDL[${NDL
 float brk(float i){ int k=int(i+.5)-1; return k<0?0.:uBr[k/4][k%4]; }
 float h21(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
-vec3 dyn(vec3 p, vec3 n){ vec3 s=vec3(0.); for(int i=0;i<${NDL};i++){ if(i>=uNL) break; vec3 d=uDL[i].xyz-p; float q=dot(d,d),r=uDL[i].w; float a=max(0.,1.-q/(r*r)); s+=uDC[i]*a*a*max(0.,dot(n,d)/sqrt(q+.02))/(1.+q*.35); } return s/(1.+.24*max(s.r,max(s.g,s.b))); }
+vec3 dyn(vec3 p, vec3 n){ vec3 s=vec3(0.); for(int i=0;i<${NDL};i++){ if(i>=uNL) break; vec3 d=uDL[i].xyz-p; float q=dot(d,d),r=uDL[i].w; float a=max(0.,1.-q/(r*r)); s+=uDC[i]*a*a*max(0.,dot(n,d)/sqrt(q+.02))/(1.+q*.35); } return s/(1.+.45*max(s.r,max(s.g,s.b))); }
 vec3 skyCol(vec3 d){ float y=max(d.y,0.); vec3 c=mix(uSky[0],uSky[1],pow(y,.45)); float a=atan(d.x,d.z); c+=uSky[2]*pow(1.-y,6.)*(.5+.5*sin(a*2.+1.)); c+=uSky[3]*pow(1.-y,7.)*(.5+.5*sin(a*3.+4.));
  vec2 q=d.xz/(d.y+.28)*1.3+uTime*.006; float cl=vn(q*1.4)*.6+vn(q*3.1)*.3+vn(q*7.)*.1; c+=uSky[4]*smoothstep(.42,.85,cl)*smoothstep(0.,.25,d.y); if(uSun.w>.5){ float s=max(0.,dot(d,uSun.xyz)); c+=uSunC*(pow(s,900.)*9.*(2.-uSun.w)+pow(s,60.)*.35+pow(s,7.)*.12); }
  if(uMist>.5&&d.y<0.){ vec2 p=(uCam.xz+d.xz/max(-d.y,.03)*(uCam.y+22.))*.022+uTime*.004; float m=vn(p)*.55+vn(p*2.3+4.)*.3+vn(p*5.1)*.15,k=smoothstep(.0,.16,-d.y); vec3 lit=uSky[0]*1.5+uSky[2]*.5+uSunC*.10*(.6+.4*dot(normalize(d.xz+1e-4),normalize(uSun.xz+1e-4))),dk=uSky[0]*.42+uSky[1]*1.6; c=mix(c,mix(dk,lit,smoothstep(.28,.74,m)),k*.9); }
