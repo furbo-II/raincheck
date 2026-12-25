@@ -1,7 +1,7 @@
 'use strict';
 // How players reach a match. A link has send(message), onmsg(message), onclose(reason) and close().
 // Local: the room runs in this page. Host: same, plus friends over WebRTC. Guest: talks to a host's page.
-const NET = { V: 10, room: null, code: null, prefix: 'raincheck-v1-' };
+const NET = { V: 11, room: null, code: null, prefix: 'raincheck-v1-' };
 {
 const S = SIM.STATE;
 // ---- compact binary for the two messages that are sent many times a second
@@ -14,7 +14,7 @@ NET.codec = { encS, decS, encI, decI };
 const makeHost = opts => {
   const peers = new Map(), link = { local: true, onmsg() { }, onclose() { } }; let mine = 0, q = [];
   const room = NET.room = new Room((id, m) => { if (id === mine || !mine && m.k === 'welcome') q.push(m); else peers.get(id)?.out(m); }, opts);
-  link.join = name => { mine = room.join(name); }; link.send = m => { if (m.k === 'in') room.input(mine, m.c); };
+  link.join = (name, look) => { mine = room.join(name, look); }; link.send = m => { if (m.k === 'in') room.input(mine, m.c); };
   link.update = dt => { room.update(dt); link.flush(); }; link.flush = () => { const l = q; q = []; for (const m of l) link.onmsg(m); }; link.peers = peers; link.room = room; link.close = () => { for (const p of peers.values()) p.kick('The host closed the match'); NET.peer?.destroy(); NET.peer = NET.room = NET.code = null; };
   return link;
 };
@@ -33,12 +33,12 @@ NET.host = async opts => {
   NET.peer = peer; NET.code = link.code = code;
   peer.on('connection', conn => {
     let id = 0, n = 0, last = performance.now(); const dead = why => { if (id) { link.peers.delete(id); room.leave(id); id = 0; } clearInterval(iv); }; const iv = setInterval(() => { if (performance.now() - last > 9000) { dead(); conn.close(); } }, 2000);
-    const got = d => { last = performance.now(); if (typeof d === 'string') { if (d.length > 400) return; let m; try { m = JSON.parse(d); } catch { return; } if (m.k === 'map') conn.send(JSON.stringify({ k: 'map', v: NET.V, i: room.o.map })); else if (m.k === 'join' && !id) { if (m.v !== NET.V) { conn.send(JSON.stringify({ k: 'no', s: 'This match runs a different version. Reload the page and try again.' })); return; } const P = { out: x => { if (x.k === 's') send(encS(x)); else if (conn.open) conn.send(JSON.stringify(x)); }, kick: s => { try { conn.send(JSON.stringify({ k: 'no', s })); setTimeout(() => conn.close(), 200); } catch { } } }; const wait = []; const real = P.out; P.out = x => wait.push(x); const next = room.nid; link.peers.set(next, P); id = room.join(m.name); if (id !== next) { link.peers.delete(next); if (id) link.peers.set(id, P); } P.out = real; if (!id) { conn.send(JSON.stringify({ k: 'no', s: 'This match is full (8 players).' })); return; } wait.forEach(real); } else if (m.k === 'pi') conn.send(JSON.stringify({ k: 'po', n: m.n })); else if (m.k === 'bye') { dead(); conn.close(); } } else { const b = buf(d); if (b && id && b.byteLength > 2 && new Uint8Array(b)[0] === 2) { if (++n > 0) room.input(id, decI(b)); } } };
+    const got = d => { last = performance.now(); if (typeof d === 'string') { if (d.length > 400) return; let m; try { m = JSON.parse(d); } catch { return; } if (m.k === 'map') conn.send(JSON.stringify({ k: 'map', v: NET.V, i: room.o.map })); else if (m.k === 'join' && !id) { if (m.v !== NET.V) { conn.send(JSON.stringify({ k: 'no', s: 'This match runs a different version. Reload the page and try again.' })); return; } const P = { out: x => { if (x.k === 's') send(encS(x)); else if (conn.open) conn.send(JSON.stringify(x)); }, kick: s => { try { conn.send(JSON.stringify({ k: 'no', s })); setTimeout(() => conn.close(), 200); } catch { } } }; const wait = []; const real = P.out; P.out = x => wait.push(x); const next = room.nid; link.peers.set(next, P); id = room.join(m.name, m.l); if (id !== next) { link.peers.delete(next); if (id) link.peers.set(id, P); } P.out = real; if (!id) { conn.send(JSON.stringify({ k: 'no', s: 'This match is full (8 players).' })); return; } wait.forEach(real); } else if (m.k === 'pi') conn.send(JSON.stringify({ k: 'po', n: m.n })); else if (m.k === 'bye') { dead(); conn.close(); } } else { const b = buf(d); if (b && id && b.byteLength > 2 && new Uint8Array(b)[0] === 2) { if (++n > 0) room.input(id, decI(b)); } } };
     let send = () => { }; conn.on('open', () => { send = fast(conn, got); }); conn.on('data', got); conn.on('close', () => dead()); conn.on('error', () => dead());
   });
   return link;
 };
-NET.join = async (code, name) => {
+NET.join = async (code, name, look) => {
   await lib(); code = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 5) throw new Error('A match code has five letters or digits.');
   const link = { onmsg() { }, onclose() { }, code, ping: 0, update() { }, join() { } }; const peer = NET.peer = new Peer(CFG());
   const conn = await new Promise((ok, no) => { const t = setTimeout(() => { peer.destroy(); no(new Error('No direct connection could be made. A strict network or VPN on either side can cause this.')); }, 16000); const bad = m => { clearTimeout(t); peer.destroy(); no(new Error(m)); }; peer.on('error', e => bad(e.type === 'peer-unavailable' ? 'No match with that code. Check it, or ask your friend whether the match is still open.' : 'Could not connect (' + e.type + ').')); peer.on('open', () => { const c = peer.connect(NET.prefix + code, { reliable: true, serialization: 'raw' }); c.on('open', () => { clearTimeout(t); ok(c); }); c.on('error', () => bad('Could not connect to the host.')); }); });
@@ -49,6 +49,6 @@ NET.join = async (code, name) => {
   link.send = m => { if (m.k === 'in') send(encI(m.c)); }; link.close = () => { closed = true; clearInterval(iv); try { conn.send(JSON.stringify({ k: 'bye' })); } catch { } setTimeout(() => peer.destroy(), 150); }; // ask which map the host plays, so it can be loaded before joining
   const m = await new Promise(ok => { gotMap = ok; setTimeout(() => ok({ v: 0 }), 6000); conn.send(JSON.stringify({ k: 'map' })); }); gotMap = () => { };
   if (m.err || m.v !== NET.V || !MAPS[m.i]) { link.close(); throw new Error(m.err || 'This match runs a different version. Reload the page and try again.'); } link.map = m.i;
-  link.hello = () => conn.send(JSON.stringify({ k: 'join', name, v: NET.V })); return link;
+  link.hello = () => conn.send(JSON.stringify({ k: 'join', name, l: look, v: NET.V })); return link;
 };
 }

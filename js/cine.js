@@ -28,12 +28,13 @@ const podium = list => {
   const b = new GFX.Build(); b.part = 0; b.push(s.x, s.y, s.z, 0, s.a, 0); const col = [[1.5, 1.1, .35], [.75, .95, 1.3], [1.25, .6, .3]];
   P.forEach(([x, h], i) => { if (!list[i]) return; b.box(x, h / 2, 0, 1.1, h, 1.0, [.085, .08, .10], -1, .03); b.box(x, h - .02, .505, 1.02, .03, .02, col[i], 1); b.box(x, h - .02, -.505, 1.02, .03, .02, col[i], 1); for (let n = 0; n <= 2 - i; n++) b.box(x + (n - (2 - i) / 2) * .14, h * .45, .505, .06, .14, .012, col[i], 1); }); b.pop();
   const g = b.geo(), n = g.getAttribute('position').count; g.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const m = new THREE.Mesh(g, GFX.mat.wreck); m.frustumCulled = false; m.renderOrder = 1; root.add(m);
-  list.slice(0, 3).forEach((p, i) => { const r = new GFX.Robot(root, GAME.s.o.teams ? p.tm : p.c, p.id), [x, h] = P[i]; r.at = [s.x + cs * x, s.y + h, s.z - sn * x]; r.edge(null); now.robots.push(r); const e = line('div', '', 'who'); const t = document.createElement('b'), u = document.createElement('span'); t.textContent = p.n; t.style.color = GFX.css(GFX.COLORS[(GAME.s.o.teams ? p.tm : p.c) % 8]); u.textContent = `${p.s} points`; e.append(t, u); r.tag = e; });
+  list.slice(0, 3).forEach((p, i) => { const r = new GFX.Robot(root, GAME.s.o.teams ? p.tm : p.c, p.l), [x, h] = P[i]; r.at = [s.x + cs * x, s.y + h, s.z - sn * x]; r.edge(null); now.robots.push(r); const e = line('div', '', 'who'); const t = document.createElement('b'), u = document.createElement('span'); t.textContent = p.n; t.style.color = GFX.css(GFX.COLORS[(GAME.s.o.teams ? p.tm : p.c) % 8]); u.textContent = `${p.s} points`; e.append(t, u); r.tag = e; });
   line('b', GAME.s.result, 'win');
 };
 const confetti = (s, dt) => { const S = GAME.s; if (Math.random() > dt * 26) return; const c = [[1, .25, .6], [.2, .85, 1], [1, .75, .2], [.4, 1, .5]][Math.random() * 4 | 0]; S.parts.push({ x: s.x + rnd(-3, 3), y: s.y + rnd(3.2, 4.4), z: s.z + rnd(-3, 3), vx: rnd(-.5, .5), vy: rnd(-.8, 0), vz: rnd(-.5, .5), l: 3, L: .5, s: rnd(.025, .05), c, g: .5, k: 0, i: 1.3 }); };
 
 GAME.cine = {
+  stage,
   intro, podium, end, get on() { return !!now; }, get holds() { return now?.kind === 'intro'; }, skip() { if (now?.kind === 'intro' && now.t > .5 && now.t < now.len - .75) now.t = now.len - .75; },
   frame(dt) {
     if (!now) return false; const c = now, C = GFX.cam; c.t += dt; if (c.t >= c.len) { end(); return false; }

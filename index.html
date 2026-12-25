@@ -47,8 +47,17 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
       </div>
       <p id="note" role="status"></p>
       <p class="small" id="full" hidden>For the whole screen: tap Share in Safari, then Add to Home Screen, and start it from there.</p>
-      <button class="txt" id="opt">Settings and controls</button>
+      <div id="more"><button class="txt" id="fig" hidden>Your figure</button><button class="txt" id="opt">Settings and controls</button></div>
     </div>
+  </section>
+  <section id="figure" hidden>
+    <h2>Your figure</h2>
+    <div id="body" role="radiogroup" aria-label="Body"></div>
+    <div id="gear"></div>
+    <p class="small">Only the looks, all play the same. In team matches one side are the fighters, the other the droids.</p>
+    <button id="mix">Surprise me</button>
+    <div id="paint"></div>
+    <button class="go" id="figok">Done</button>
   </section>
   <section id="paused" hidden>
     <h2>Paused</h2><p id="invite" hidden></p>
@@ -92,6 +101,7 @@ for (const f of [
   'js/boss',
   'js/cine',
   'js/career',
+  'js/looks',
   'js/touch',
   'js/pad',
   'js/tips',
